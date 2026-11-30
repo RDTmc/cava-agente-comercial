@@ -39,34 +39,40 @@ def render_metricas_agentes(agente: CAVAAgent):
         with cols[i % 2]:
             s = stats.get(key, {})
 
-            st.markdown(
-                '<div style="background-color:#121826; border:1px solid #2a3446; border-radius:6px; padding:1rem; margin-bottom:0.75rem;">',
-                unsafe_allow_html=True,
-            )
-
-            st.markdown(
-                f'<div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.75rem;">'
-                f'<div>'
-                f'<div style="font-weight:700; font-size:1rem; color:#e8eaf2;">{titulo}</div>'
-                f'<div style="font-size:0.8rem; color:#a5a9b8;">{desc}</div>'
-                f'</div>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-
-            m1, m2, m3 = st.columns(3)
-            with m1:
-                st.metric(label="Ejecuciones", value=s.get("total_ejecuciones", 0))
-            with m2:
-                st.metric(label="Latencia Avg", value=f"{s.get('latencia_promedio_ms', 0):.0f} ms")
-            with m3:
-                st.metric(label="Tasa Éxito", value=f"{s.get('tasa_exito', 0) * 100:.1f}%")
-
+            ejecuciones = s.get("total_ejecuciones", 0)
+            lat = s.get("latencia_promedio_ms", 0)
+            lat_str = f"{lat:.0f} ms" if lat > 0 else "—"
+            tasa = s.get("tasa_exito", 0) * 100
+            tasa_str = f"{tasa:.1f}%" if ejecuciones else "—"
             total_tokens = s.get("total_tokens_entrada", 0) + s.get("total_tokens_salida", 0)
-            st.markdown(
-                f'<p style="color:#6b7280; font-size:0.875rem; margin-top:0.5rem;">'
-                f"Tokens: {total_tokens:,}</p>",
-                unsafe_allow_html=True,
+            tokens_html = (
+                f'<div style="font-size:0.75rem;color:#6b7280;margin-top:10px;">Tokens: {total_tokens:,}</div>'
+                if total_tokens
+                else ""
             )
 
-            st.markdown("</div>", unsafe_allow_html=True)
+            # Un solo div raiz por markdown (los divs abiertos/cerrados en markdowns
+            # separados quedan como contenedores sueltos -> franjas vacias).
+            card = (
+                '<div style="background:#121826;border:1px solid #2a3446;border-radius:6px;'
+                'padding:16px 16px 14px 16px;">'
+                f'<div style="font-weight:700;font-size:0.9375rem;color:#e8eaf2;">{titulo}</div>'
+                f'<div style="font-size:0.75rem;color:#a5a9b8;margin-bottom:12px;">{desc}</div>'
+                '<div style="display:flex;gap:24px;">'
+                '<div>'
+                '<div style="font-size:0.6875rem;color:#6b7280;">Ejecuciones</div>'
+                f'<div style="font-size:1.25rem;font-weight:600;color:#e8eaf2;">{ejecuciones}</div>'
+                '</div>'
+                '<div>'
+                '<div style="font-size:0.6875rem;color:#6b7280;">Latencia Avg</div>'
+                f'<div style="font-size:1.25rem;font-weight:600;color:#e8eaf2;">{lat_str}</div>'
+                '</div>'
+                '<div>'
+                '<div style="font-size:0.6875rem;color:#6b7280;">Tasa Éxito</div>'
+                f'<div style="font-size:1.25rem;font-weight:600;color:#e8eaf2;">{tasa_str}</div>'
+                '</div>'
+                '</div>'
+                f'{tokens_html}'
+                '</div>'
+            )
+            st.markdown(card, unsafe_allow_html=True)
