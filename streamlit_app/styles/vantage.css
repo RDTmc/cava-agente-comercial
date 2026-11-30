@@ -49,22 +49,16 @@
   border-right: 1px solid #2a3446 !important;
 }
 
-/* Compresion: eliminar gap entre bloques del sidebar (el "aire" entre Chat/Dashboard/Metrics/CRM) */
+/* Compresion moderada del sidebar: compacto sin romper el layout de Streamlit.
+   NOTA: no poner margin/padding 0 en stElementContainer — hace que los elementos
+   se superpongan (el titulo queda detras del primer boton). */
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-  gap: 0.15rem !important;
+  gap: 0.3rem !important;
 }
 
 /* Botones de navegacion compactos */
 [data-testid="stSidebar"] .stButton > button {
-  padding: 5px 12px !important;
-  min-height: 0 !important;
-  margin: 0 !important;
-}
-
-/* Element containers sin margen extra */
-[data-testid="stSidebar"] [data-testid="stElementContainer"] {
-  margin: 0 !important;
-  padding: 0 !important;
+  padding: 6px 12px !important;
 }
 
 /* Dividers finos */
