@@ -434,7 +434,7 @@ def render_chat(agente):
                         "director_comercial": "briefcase",
                         "redactor": "file-text",
                     }
-                    icono_html = _icon(icono_map.get(agente_nombre, "bot"), "sm")
+                    icono_html = _icon(icono_map.get(agente_nombre, "circle"), "sm")
                     st.markdown(f'<span class="agent-badge {badge_class}">{icono_html} {agente_nombre.upper()}</span>', unsafe_allow_html=True)
                 st.markdown(msg["content"])
 
