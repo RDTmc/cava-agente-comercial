@@ -36,15 +36,17 @@ _SEARCH_JS = """
 
   root.innerHTML = `
     <div style="position:relative;max-width:504px;margin:0 0 12px 0;">
-      <input id="crm-q" type="text" placeholder="Buscar por nombre, industria o ciudad…"
-        style="width:100%;box-sizing:border-box;background:#121826;color:#e8eaf2;
-        border:1px solid #2a3446;border-radius:6px;padding:9px 40px 9px 12px;
-        font-size:0.875rem;font-family:inherit;outline:none;" autocomplete="off" />
-      <button id="crm-clear" type="button" title="Limpiar búsqueda"
-        style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);
-        width:24px;height:24px;border:none;border-radius:50%;background:#2a3446;color:#a5a9b8;
-        font-size:14px;line-height:1;cursor:pointer;padding:0;align-items:center;justify-content:center;">
-        ✕</button>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="crm-q" type="text" placeholder="Buscar por nombre, industria o ciudad…"
+          style="flex:1;box-sizing:border-box;background:#121826;color:#e8eaf2;
+          border:1px solid #2a3446;border-radius:6px;padding:9px 12px;
+          font-size:0.875rem;font-family:inherit;outline:none;" autocomplete="off" />
+        <button id="crm-clear" type="button" title="Limpiar búsqueda"
+          style="display:none;flex:0 0 auto;width:32px;height:32px;border:1px solid #2a3446;
+          border-radius:6px;background:#121826;color:#a5a9b8;font-size:14px;line-height:1;
+          cursor:pointer;padding:0;align-items:center;justify-content:center;">
+          ✕</button>
+      </div>
       <div class="crm-count" style="font-size:0.75rem;color:#6b7280;margin-top:6px;"></div>
       <div class="crm-dd" style="display:none;position:absolute;left:0;right:0;top:100%;
         margin-top:4px;background:#121826;border:1px solid #2a3446;border-radius:6px;
