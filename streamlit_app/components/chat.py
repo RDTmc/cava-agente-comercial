@@ -1,7 +1,8 @@
 """
-Componente de chat con el agente CAVA.
-Interfaz limpia, sin emojis, solo Material Symbols en contextos nativos de Streamlit.
-Boton de reinicio pequeno, posicionado a la derecha del selector.
+Chat estilo Linear.app
+Encabezado sobrio con gradiente focal sutil en area superior.
+Badges minimalistas sin borde, iconos nativos de Streamlit solo donde funcionen.
+Boton reinicio pequeno e indistinto hasta hover.
 """
 
 import streamlit as st
@@ -9,22 +10,72 @@ from src.agent.core import CAVAAgent
 
 
 # ============================================================
-# Badges del agente (sin icons, solo texto + CSS)
+# CSS inyectado — ajustes finos del area de chat
 # ============================================================
-def _agent_badge(agente_nombre: str):
-    """Badge del agente con colores unicos por rol."""
-    color_map = {
-        "orquestador": "#84cc16",
-        "investigador": "#60a5fa",
-        "director_comercial": "#f59e0b",
-        "redactor": "#c084fc",
-    }
-    color = color_map.get(agente_nombre, "#a5a9b8")
+def _inject_css():
+    """CSS que refina el area de contenido del chat."""
     st.markdown(
-        f'<span style="display:inline-flex; align-items:center; padding:0.2rem 0.6rem; '
-        f'border-radius:999px; font-size:0.6rem; font-weight:700; margin-bottom:0.4rem; '
-        f'text-transform:uppercase; letter-spacing:0.06em; background-color:#121826; '
-        f'color:{color}; border:1px solid {color}; opacity:0.8;">{agente_nombre}</span>',
+        """
+        <style>
+        /* Mensajes de chat sin fondo */
+        [data-testid="stChatMessage"] {
+            background-color: transparent !important;
+            border: none !important;
+        }
+        [data-testid="stChatMessageContent"] {
+            background-color: transparent !important;
+            border: none !important;
+            padding: 0 !important;
+        }
+        /* Input mas sutil */
+        [data-testid="stChatInput"] textarea {
+            font-size: 0.8125rem !important;
+            color: #9ca3af !important;
+        }
+        [data-testid="stChatInput"][aria-label="User message input"] {
+            border: 1px solid rgba(255, 255, 255, 0.06) !important;
+            border-radius: 8px !important;
+            transition: border-color 0.15s ease !important;
+        }
+        [data-testid="stChatInput"][aria-label="User message input"]:hover {
+            border-color: rgba(255, 255, 255, 0.1) !important;
+        }
+        /* Boton secundario de reinicio */
+        [data-testid="stColumn"] > div > .stButton > button[type="secondary"] {
+            background-color: transparent !important;
+            border: none !important;
+            color: #4b5060 !important;
+            font-size: 1.125rem !important;
+            padding: 4px 6px !important;
+            min-height: auto !important;
+            line-height: 1 !important;
+            transition: color 0.15s ease !important;
+        }
+        [data-testid="stColumn"] > div > .stButton > button[type="secondary"]:hover {
+            color: #ffffff !important;
+            background-color: rgba(255, 255, 255, 0.05) !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# ============================================================
+# Badges agente — flat, sin borde exterior (estilo Linear pill)
+# ============================================================
+def _badge(agente_nombre):
+    color_map = {
+        "orquestador": "#7cc016",
+        "investigador": "#4dabf7",
+        "director_comercial": "#ffa94d",
+        "redactor": "#b197fc",
+    }
+    color = color_map.get(agente_nombre, "#9ca3af")
+    st.markdown(
+        f'<span style="display:inline-block;padding:3px 10px;border-radius:6px;'
+        f'font-size:0.625rem;font-weight:500;color:{color};background-color:'
+        f'{color}15;margin-bottom:6px;">{agente_nombre}</span>',
         unsafe_allow_html=True,
     )
 
@@ -33,7 +84,6 @@ def _agent_badge(agente_nombre: str):
 # Helpers puros
 # ============================================================
 def _build_lead_options(pipeline):
-    """Opciones de contexto desde el pipeline."""
     opciones = ["Ninguna — contexto general"] + [
         f"#{o['oportunidad_id']} {o['empresa_nombre']} ({o['etapa']})"
         for o in pipeline
@@ -41,55 +91,43 @@ def _build_lead_options(pipeline):
     return opciones
 
 
-def _extract_oportunidad_id(seleccion):
-    """Extraer ID de la seleccion del selectbox."""
-    if seleccion == "Ninguna — contexto general":
+def _extract_oportunidad_id(sel):
+    if sel == "Ninguna — contexto general":
         return None
     try:
-        return int(seleccion.split()[0].replace("#", ""))
+        return int(sel.split()[0].replace("#", ""))
     except Exception:
         return None
 
 
 # ============================================================
-# Renderizado de respuestas del agente
+# Respuesta del agente
 # ============================================================
-def _render_respuesta(resultado):
-    """Mostrar respuesta con badge y metadata profesional."""
-    agente_activo = resultado.get("agente_activo", "orquestador")
-    respuesta = resultado["respuesta"]
+def _render_respuesta(res):
+    agente_activo = res.get("agente_activo", "orquestador")
+    respuesta = res["respuesta"]
 
-    # Badge del agente activo
-    _agent_badge(agente_activo)
+    _badge(agente_activo)
     st.markdown(respuesta)
 
-    # Metadata de procesamiento (solo si hay herramientas)
-    tools = resultado.get("tools_usadas", [])
+    tools = res.get("tools_usadas", [])
     if tools:
         st.markdown(
-            '<div style="margin-top:0.5rem;padding-top:0.4rem;border-top:1px solid #1e293b;">'
-            '<span style="font-size:0.55rem;font-weight:600;color:#3a4558;'
-            'text-transform:uppercase;letter-spacing:0.08em;">Procesamiento</span>'
-            f'<br><span style="font-size:0.65rem;color:#6b7280;">{", ".join(tools)}</span>'
-            '</div>',
+            f'<div style="margin-top:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.04);'
+            f'font-size:0.625rem;color:#4b5060;">{", ".join(tools)}</div>',
             unsafe_allow_html=True,
         )
 
-    # Indicador de aprobacion humana
-    if resultado.get("requiere_aprobacion"):
+    if res.get("requiere_aprobacion"):
         st.info("Esta accion requiere tu validacion antes de ejecutarse.")
 
 
 def _procesar_mensaje(agente, prompt, oportunidad_id):
-    """Procesar mensaje con el agente, manejo de errores."""
     try:
-        resultado = agente.procesar_mensaje(
-            mensaje=prompt,
-            oportunidad_id=oportunidad_id,
-        )
+        resultado = agente.procesar_mensaje(mensaje=prompt, oportunidad_id=oportunidad_id)
     except Exception as e:
         resultado = {
-            "respuesta": f"Error al procesar: {e}",
+            "respuesta": str(e),
             "agente_activo": "orquestador",
             "tools_usadas": [],
             "requiere_aprobacion": False,
@@ -98,110 +136,100 @@ def _procesar_mensaje(agente, prompt, oportunidad_id):
 
 
 # ============================================================
-# Componentes de UI del chat
+# Encabezado del chat — linea Linear
 # ============================================================
 def _render_encabezado():
-    """Encabezado con headline comercial fuerte y tagline de valor."""
-    # Linea decorativa verde a la izquierda del titulo
+    # Gradiente focal sutil en la zona superior (fondo, no sobre texto)
     st.markdown(
-        '<div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.5rem;">'
-        '<div style="height:1.8rem;width:3px;background:#84cc16;border-radius:2px;"></div>'
-        '<div style="font-size:1.7rem;font-weight:800;letter-spacing:-0.03em;color:#e8eaf2;line-height:1.1;">'
-        "Chat Comercial CAVA"
-        '</div></div>',
+        '<div style="position:absolute;top:-40px;left:0;right:0;height:200px;'
+        'background:radial-gradient(ellipse at 50% -10%, rgba(124,192,22,0.06) 0%, transparent 60%);'
+        'pointer-events:none;z-index:-1;"></div>',
         unsafe_allow_html=True,
     )
 
-    # Headline comercial (urgencia + problema real)
+    # Titulo limpio, sin adornos laterales pesados
     st.markdown(
-        '<p style="font-size:0.9rem;font-weight:500;color:#a5a9b8;margin:0 0 0.25rem 0;padding-left:0.6rem;">'
-        'Cada lead sin respuesta inmediata hoy es una venta para tu competencia.'
-        '</p>',
+        '<div style="font-size:1.5rem;font-weight:700;color:#fff;'
+        'letter-spacing:-0.02em;margin:0 0 6px 0;">'
+        "CAVA Chat</div>",
         unsafe_allow_html=True,
     )
 
-    # Sub-linea descriptiva breve
+    # Headline comercial directo
     st.markdown(
-        '<p style="font-size:0.75rem;color:#3a4558;margin:0 0 0.15rem 0;padding-left:0.6rem;">'
-        'Investigación automatica • Propuestas precisas • Pipeline bajo control'
-        '</p>',
+        '<p style="font-size:0.8125rem;color:#9ca3af;margin:0 0 4px 0;line-height:1.5;">'
+        "Cada lead sin respuesta es una venta para tu competencia."
+        "</p>",
         unsafe_allow_html=True,
     )
 
-    # Tagline de capacidades
+    # Sublinea breve descriptiva
     st.markdown(
-        '<p style="font-size:0.65rem;color:#2a3446;margin:0 0 1.5rem 0;padding-left:0.6rem;">'
-        'Inglés, francés, portugués. Marca, packaging, branding — todo integrado.'
-        '</p>',
+        '<p style="font-size:0.6875rem;color:#4b5060;margin:0 0 16px 0;">'
+        "Investigación · Propuestas · Pipeline integrado"
+        "</p>",
         unsafe_allow_html=True,
     )
 
 
+# ============================================================
+# Contexto + reinicio
+# ============================================================
 def _render_contexto(agente):
-    """Selector de oportunidad + boton reinicio pequeno."""
     try:
         pipeline = agente.db.obtener_pipeline()
     except Exception:
         pipeline = []
 
-    opciones = _build_lead_options(pipeline)
-    seleccion = st.selectbox(
-        "",
-        opciones,
-        placeholder="Seleccionar oportunidad para contexto...",
-        label_visibility="collapsed",
-        key="lead_context",
-    )
-
-    # Boton de reinicio: pequeno, icono solo, con tooltip
-    if st.button(":material/refresh:", key="btn_reiniciar", help="Reiniciar conversacion"):
-        st.session_state.chat_history = []
-        st.rerun()
+    col1, col2 = st.columns([9, 1])
+    with col1:
+        opciones = _build_lead_options(pipeline)
+        seleccion = st.selectbox(
+            "",
+            opciones,
+            placeholder="Seleccionar oportunidad...",
+            label_visibility="collapsed",
+            key="lead_context",
+        )
+    with col2:
+        if st.button(":material/refresh:", key="btn_reiniciar", help="Reiniciar conversación"):
+            st.session_state.chat_history = []
+            st.rerun()
 
     return _extract_oportunidad_id(seleccion)
 
 
+# ============================================================
+# Historial y orquestador
+# ============================================================
 def _render_historial():
-    """Mostrar mensajes del historial."""
     for msg in st.session_state.chat_history:
         with st.chat_message(msg["role"]):
             if msg["role"] == "assistant":
-                _agent_badge(msg.get("agente", "orquestador"))
+                _badge(msg.get("agente", "orquestador"))
             st.markdown(msg["content"])
 
 
-# ============================================================
-# Orquestador principal
-# ============================================================
 def render_chat(agente: CAVAAgent):
-    """Interfaz completa de chat comercial."""
+    _inject_css()
     _render_encabezado()
 
-    # Historial inicial
     if "chat_history" not in st.session_state:
         st.session_state.chat_history = []
 
-    # Contexto + reinicio
     oportunidad_id = _render_contexto(agente)
-
-    # Historial de mensajes
     _render_historial()
 
-    # Input de usuario
-    if prompt := st.chat_input("Escribe tu consulta..."):
-        # Mensaje del usuario
+    if prompt := st.chat_input("Escribe tu consulta...", key="ci"):
         st.session_state.chat_history.append({"role": "user", "content": prompt})
-
         with st.chat_message("user"):
             st.markdown(prompt)
 
-        # Respuesta del agente
         with st.chat_message("assistant"):
             with st.spinner():
                 resultado = _procesar_mensaje(agente, prompt, oportunidad_id)
             _render_respuesta(resultado)
 
-        # Guardar en historial
         st.session_state.chat_history.append({
             "role": "assistant",
             "content": resultado["respuesta"],
