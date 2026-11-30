@@ -1,4 +1,4 @@
-"""Sidebar estilo Linear.app — UNA SOLO LINEA HTML, CERO elementos intermedios."""
+"""Sidebar estilo Linear.app."""
 
 import streamlit as st
 from src.rag.database import CAVADatabase
@@ -16,21 +16,14 @@ def render_sidebar(db: CAVADatabase) -> str:
     pagina_actual = st.session_state.get("pagina_activa", "Chat")
     page_map = {"chat": "Chat", "dashboard": "Dashboard", "metrics": "Metricas", "crm": "CRM"}
 
+    # Estadisticas — con valores fallback seguros
+    empresas = opps = contactos = pipeline = "—"
     try:
         empresas = db.conn.execute("SELECT COUNT(*) FROM empresas").fetchone()[0]
-    except Exception:
-        empresas = "—"
-    try:
         opps = db.conn.execute(
             "SELECT COUNT(*) FROM oportunidades WHERE etapa NOT IN ('cerrado_ganado','cerrado_perdido')"
         ).fetchone()[0]
-    except Exception:
-        opps = "—"
-    try:
         contactos = db.conn.execute("SELECT COUNT(*) FROM contactos").fetchone()[0]
-    except Exception:
-        contactos = "—"
-    try:
         row = db.conn.execute(
             "SELECT SUM(valor_estimado) FROM oportunidades "
             "WHERE etapa NOT IN ('cerrado_ganado','cerrado_perdido')"
@@ -38,9 +31,9 @@ def render_sidebar(db: CAVADatabase) -> str:
         val = row[0] if row and row[0] else 0
         pipeline = f"${val:,.0f}"
     except Exception:
-        pipeline = "—"
+        pass  # valores fallback ya definidos arriba
 
-    # NAVEGACION — TODO EN UNA SOLA STRING SIN BREAKS, DIVS, SPANS INTERMEDIOS
+    # NAVEGACION — TODO inline sin breaks ni divs intermedios
     nav_items = []
     for key, label in _NAV:
         activado = pagina_actual == page_map[key]
