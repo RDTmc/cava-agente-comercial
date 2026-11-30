@@ -1,0 +1,303 @@
+/*
+ * Tema Vantage (Hallmark) adaptado para Streamlit
+ * Colores hexadecimales para máxima compatibilidad
+ */
+
+/* ===== Tokens de diseño Vantage (hexadecimal) ===== */
+:root {
+  --c-paper: #0b0e16;
+  --c-paper-2: #121826;
+  --c-paper-3: #1a2233;
+  --c-ink: #e8eaf2;
+  --c-ink-2: #a5a9b8;
+  --c-muted: #6b7280;
+  --c-rule: #2a3446;
+  --c-rule-2: #3a4558;
+  --c-accent: #84cc16;
+  --c-accent-hi: #a3e635;
+  --c-accent-ink: #14210d;
+  --c-radius: 6px;
+  --c-radius-pill: 999px;
+  --c-rule-hair: 1px;
+  --c-font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --c-font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* ===== Base ===== */
+html, body, [class*="css"], .stApp {
+  font-family: var(--c-font-body) !important;
+  color: var(--c-ink) !important;
+  background: var(--c-paper) !important;
+}
+
+/* ===== Headers ===== */
+.main-header {
+  font-size: 2rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--c-ink) !important;
+  margin: 0 0 0.5rem 0 !important;
+  text-align: center !important;
+}
+
+.sub-header {
+  font-size: 1rem !important;
+  color: var(--c-muted) !important;
+  margin: 0 0 2rem 0 !important;
+  text-align: center !important;
+  font-weight: 400 !important;
+}
+
+.section-title {
+  font-size: 1.25rem !important;
+  font-weight: 700 !important;
+  color: var(--c-ink) !important;
+  margin: 0 0 1.25rem 0 !important;
+  text-align: center !important;
+}
+
+/* ===== Sidebar ===== */
+[data-testid="stSidebar"] {
+  background: var(--c-paper-2) !important;
+  border-right: var(--c-rule-hair) solid var(--c-rule) !important;
+}
+
+[data-testid="stSidebar"] .stMarkdown h1,
+[data-testid="stSidebar"] .stMarkdown h2,
+[data-testid="stSidebar"] .stMarkdown h3,
+[data-testid="stSidebar"] .stMarkdown h4,
+[data-testid="stSidebar"] .stMarkdown h5,
+[data-testid="stSidebar"] .stMarkdown h6 {
+  color: var(--c-ink) !important;
+}
+
+[data-testid="stSidebar"] .stMarkdown p,
+[data-testid="stSidebar"] .stMarkdown span,
+[data-testid="stSidebar"] .stMarkdown div {
+  color: var(--c-ink-2) !important;
+}
+
+.sidebar-title {
+  font-size: 1.125rem !important;
+  font-weight: 700 !important;
+  color: var(--c-ink) !important;
+  margin-bottom: 1.25rem !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+}
+
+.stSidebar .stRadio > div {
+  background: transparent !important;
+}
+
+.stSidebar .stRadio > div > label {
+  color: var(--c-ink-2) !important;
+  font-size: 0.875rem !important;
+}
+
+.stSidebar .stRadio > div > label[data-checked="true"] {
+  color: var(--c-accent) !important;
+  font-weight: 600 !important;
+}
+
+/* ===== Métricas ===== */
+.metric-card {
+  background: var(--c-paper-2) !important;
+  border: var(--c-rule-hair) solid var(--c-rule) !important;
+  border-radius: var(--c-radius) !important;
+  padding: 1rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
+.metric-label {
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: var(--c-muted) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  margin-bottom: 0.5rem !important;
+}
+
+.metric-value {
+  font-size: 1.5rem !important;
+  font-weight: 700 !important;
+  color: var(--c-ink) !important;
+  margin: 0 !important;
+}
+
+.stMetric {
+  background: transparent !important;
+}
+
+.stMetric > div {
+  background: transparent !important;
+  border: none !important;
+}
+
+.stMetric [data-testid="stMetricLabel"] {
+  color: var(--c-muted) !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+}
+
+.stMetric [data-testid="stMetricValue"] {
+  color: var(--c-ink) !important;
+  font-size: 1.5rem !important;
+  font-weight: 700 !important;
+}
+
+/* ===== Botones ===== */
+.stButton > button {
+  background: var(--c-accent) !important;
+  color: var(--c-accent-ink) !important;
+  border: 0 !important;
+  border-radius: var(--c-radius-pill) !important;
+  padding: 0.5rem 1rem !important;
+  font-family: var(--c-font-body) !important;
+  font-weight: 500 !important;
+  font-size: 0.875rem !important;
+  transition: background 0.2s ease-out !important;
+  min-height: 44px !important;
+  width: 100% !important;
+}
+
+.stButton > button:hover {
+  background: var(--c-accent-hi) !important;
+}
+
+/* ===== Selectbox ===== */
+.stSelectbox > div > div {
+  background: var(--c-paper-2) !important;
+  border: var(--c-rule-hair) solid var(--c-rule) !important;
+  border-radius: var(--c-radius) !important;
+  color: var(--c-ink) !important;
+}
+
+.stSelectbox > div > div > div {
+  color: var(--c-ink) !important;
+}
+
+/* ===== Expander ===== */
+.stExpander > div > div {
+  background: var(--c-paper-2) !important;
+  border: var(--c-rule-hair) solid var(--c-rule) !important;
+  border-radius: var(--c-radius) !important;
+}
+
+/* ===== Chat ===== */
+.stChatMessage {
+  background: transparent !important;
+  border: none !important;
+  margin-bottom: 1rem !important;
+}
+
+[data-testid="stChatMessageContent"] {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+.chat-message {
+  padding: 1rem 1.25rem !important;
+  border-radius: var(--c-radius) !important;
+  margin-bottom: 1rem !important;
+  border: var(--c-rule-hair) solid var(--c-rule) !important;
+}
+
+.user-message {
+  background: var(--c-paper-2) !important;
+  border-left: var(--c-rule-hair) solid var(--c-accent) !important;
+}
+
+.assistant-message {
+  background: var(--c-paper-3) !important;
+  border-left: var(--c-rule-hair) solid var(--c-rule-2) !important;
+}
+
+/* ===== Badges de agente ===== */
+.agent-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  padding: 0.35rem 0.9rem !important;
+  border-radius: var(--c-radius-pill) !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  margin-bottom: 0.75rem !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+}
+
+.badge-orquestador {
+  background: var(--c-paper-3) !important;
+  color: var(--c-accent) !important;
+  border: var(--c-rule-hair) solid var(--c-accent) !important;
+}
+
+.badge-investigador {
+  background: var(--c-paper-3) !important;
+  color: var(--c-ink) !important;
+  border: var(--c-rule-hair) solid var(--c-rule-2) !important;
+}
+
+.badge-director {
+  background: var(--c-paper-3) !important;
+  color: var(--c-ink) !important;
+  border: var(--c-rule-hair) solid var(--c-rule-2) !important;
+}
+
+.badge-redactor {
+  background: var(--c-paper-3) !important;
+  color: var(--c-ink) !important;
+  border: var(--c-rule-hair) solid var(--c-rule-2) !important;
+}
+
+/* ===== Tarjetas de oportunidad ===== */
+.opp-card {
+  background: var(--c-paper-2) !important;
+  border: var(--c-rule-hair) solid var(--c-rule) !important;
+  border-radius: var(--c-radius) !important;
+  padding: 1rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
+.opp-title {
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  color: var(--c-ink) !important;
+  margin: 0 0 0.5rem 0 !important;
+}
+
+.opp-meta {
+  font-size: 0.8125rem !important;
+  color: var(--c-muted) !important;
+  margin: 0 !important;
+}
+
+/* ===== Kanban ===== */
+.kanban-header {
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: var(--c-muted) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.1em !important;
+  margin-bottom: 0.75rem !important;
+  text-align: center !important;
+}
+
+/* ===== Utilidades ===== */
+.text-muted { color: var(--c-muted) !important; font-size: 0.875rem !important; }
+.text-center { text-align: center !important; }
+.mt-3 { margin-top: 1.5rem !important; }
+.mb-2 { margin-bottom: 0.5rem !important; }
+
+/* Tarjetas de métricas de agente */
+.agent-card {
+  background: var(--c-paper-2) !important;
+  border: var(--c-rule-hair) solid var(--c-rule) !important;
+  border-radius: var(--c-radius) !important;
+  padding: 1rem !important;
+  margin-bottom: 0.75rem !important;
+}
