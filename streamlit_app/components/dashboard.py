@@ -132,9 +132,9 @@ def _render_kanban_cards(pipeline):
             n = len(opps_etapa)
             header = (
                 f'<div style="display:flex;align-items:baseline;justify-content:space-between;'
-                f'gap:6px;font-size:0.625rem;color:#9ca3af;line-height:1.2;">'
-                f'<span style="font-weight:600;letter-spacing:0.05em;white-space:nowrap;">'
-                f'{label}&nbsp;<span style="color:#4b5060;">· {n} ops</span></span>'
+                f'gap:8px;font-size:0.75rem;line-height:1.3;">'
+                f'<span style="font-weight:600;color:#e5e7eb;white-space:nowrap;">'
+                f'{label} <span style="color:#6b7280;font-weight:500;">· {n} ops</span></span>'
                 f'<span style="color:#9ca3af;white-space:nowrap;">{val_str}</span>'
                 f'</div>'
             )
