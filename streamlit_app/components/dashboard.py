@@ -32,6 +32,23 @@ def _inject_css():
         <style>
         /* ===== Compresión global kanban ===== */
 
+        /* CRITICO: Streamlit clava la altura del wrapper interno de cada markdown
+           en la medida del primer render (p.ej. 11.6px) y no la actualiza cuando el
+           contenido crece -> el contenido se desborda y choca con el elemento
+           siguiente. Forzar altura auto en todo el dashboard. */
+        [data-testid="stMarkdown"] > div {
+            height: auto !important;
+        }
+
+        /* CRITICO 2: stMarkdownContainer trae margin-bottom: -16px (compensacion de
+           parrafos de Streamlit). En los headers y cards del kanban ese margen
+           negativo reduce la altura del contenedor por debajo del contenido real
+           y los elementos colisionan entre si. Anularlo solo ahi. */
+        [data-testid="stMarkdownContainer"]:has(> .kanban-hdr),
+        [data-testid="stMarkdownContainer"]:has(> .kanban-card) {
+            margin-bottom: 0 !important;
+        }
+
         /* Columns dentro de columnas kanban - reducir gap */
         [data-testid="stColumn"] {
             gap: 2px !important;
@@ -131,8 +148,8 @@ def _render_kanban_cards(pipeline):
             val_str = _fmt_compacto(total_val) if total_val else "—"
             n = len(opps_etapa)
             header = (
-                f'<div style="display:flex;align-items:baseline;justify-content:space-between;'
-                f'gap:8px;font-size:0.75rem;line-height:1.3;">'
+                f'<div class="kanban-hdr" style="display:flex;align-items:baseline;justify-content:space-between;'
+                f'gap:8px;font-size:0.75rem;line-height:1.3;padding-bottom:12px;">'
                 f'<span style="font-weight:600;color:#e5e7eb;white-space:nowrap;">'
                 f'{label} <span style="color:#6b7280;font-weight:500;">· {n} ops</span></span>'
                 f'<span style="color:#9ca3af;white-space:nowrap;">{val_str}</span>'
@@ -160,7 +177,7 @@ def _render_kanban_cards(pipeline):
 
                 # Card completa HTML plano — cero gaps de Streamlit
                 card = (
-                    '<div style="margin-bottom:3px;padding:6px 8px;'
+                    '<div class="kanban-card" style="margin-bottom:3px;padding:6px 8px;'
                     'background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);'
                     'border-radius:5px;">'
 
