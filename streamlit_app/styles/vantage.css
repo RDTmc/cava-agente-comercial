@@ -287,7 +287,18 @@
   margin-bottom: 0.5rem !important;
 }
 
-/* Ocultar elementos por defecto de Streamlit que no usamos */
+/* Ocultar elementos por defecto de Streamlit que no usamos.
+   OJO: no ocultar "header" global — el control de expandir/colapsar el sidebar
+   ([data-testid="stSidebarCollapsedControl"]) vive ahi y quedaria inaccesible. */
 #MainMenu {visibility: hidden !important;}
 footer {visibility: hidden !important;}
-header {visibility: hidden !important;}
+header[data-testid="stHeader"] {
+  background: transparent !important;
+  height: 0.5rem;
+}
+/* Asegurar que el sidebar siempre sea visible y su control tambien */
+[data-testid="stSidebar"] { display: block !important; }
+[data-testid="stSidebarCollapsedControl"] {
+  visibility: visible !important;
+  display: flex !important;
+}
