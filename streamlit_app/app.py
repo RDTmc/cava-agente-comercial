@@ -20,7 +20,7 @@ from src.rag.database import init_db
 from src.rag.embeddings import get_embeddings
 
 # Importar componentes
-from streamlit_app.components.sidebar import render_sidebar
+from streamlit_app.components.sidebar import render_sidebar_branding, render_sidebar_stats
 from streamlit_app.components.chat import render_chat
 from streamlit_app.components.dashboard import render_dashboard_pipeline
 from streamlit_app.components.metrics import render_metricas_agentes
@@ -58,10 +58,6 @@ def inicializar_sistema():
 
 def main():
     """Función principal de la app Streamlit."""
-    # Inicializar página activa si no existe
-    if "pagina_activa" not in st.session_state:
-        st.session_state["pagina_activa"] = "Chat"
-
     # Inicializar sistema (cacheado)
     try:
         db, embeddings, agente = inicializar_sistema()
@@ -69,26 +65,27 @@ def main():
         st.error(f"Error inicializando el sistema: {e}")
         st.stop()
 
-    # Sidebar - obtener página seleccionada
-    pagina = render_sidebar(db)
+    # Logo del sidebar (aparece arriba de la navegacion nativa)
+    render_sidebar_branding(db)
+
+    # Navegacion NATIVA de Streamlit (st.navigation + st.Page):
+    # iconos Material, item activo resaltado, hover — sin CSS ni botones manuales
+    paginas = [
+        st.Page(lambda: render_chat(agente), title="Chat", icon=":material/chat:", default=True),
+        st.Page(lambda: render_dashboard_pipeline(db), title="Dashboard", icon=":material/dashboard:"),
+        st.Page(lambda: render_metricas_agentes(agente), title="Metrics", icon=":material/insights:"),
+        st.Page(lambda: render_explorar_crm(db), title="CRM", icon=":material/database:"),
+    ]
+    pg = st.navigation(paginas)
 
     # Renderizar página seleccionada con manejo de errores
     try:
-        if pagina == "Chat":
-            render_chat(agente)
-        elif pagina == "Dashboard":
-            render_dashboard_pipeline(db)
-        elif pagina == "Metricas":
-            render_metricas_agentes(agente)
-        elif pagina == "CRM":
-            render_explorar_crm(db)
-        else:
-            # Fallback seguro si la página no es reconocida
-            st.session_state["pagina_activa"] = "Chat"
-            st.rerun()
+        pg.run()
     except Exception as e:
-        st.error(f"Error renderizando página '{pagina}': {e}")
-        st.info("Intenta cambiar de página en la barra lateral.")
+        st.error(f"Error renderizando la página: {e}")
+
+    # Stats debajo de la navegacion
+    render_sidebar_stats(db)
 
 
 if __name__ == "__main__":
