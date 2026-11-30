@@ -185,9 +185,8 @@ def _render_contexto(agente):
     with col1:
         opciones = _build_lead_options(pipeline)
         seleccion = st.selectbox(
-            "",
+            "Oportunidad de contexto",
             opciones,
-            placeholder="Seleccionar oportunidad...",
             label_visibility="collapsed",
             key="lead_context",
         )
