@@ -59,14 +59,11 @@ def render_sidebar(db: CAVADatabase) -> str:
             'this.style.color=\'' + c + '\'">' + label + '</span>'
         )
 
-    # TODO JUNTO: logo + nav + stats PEGADOS SIN breaks ni separadores
-    html = (
-        '<b style="font-size:0.9rem;color:#fff;">CAVA</b>'
-        '<span style="font-size:0.5rem;color:#4b5060;margin-left:3px;">Agente Comercial</span>'
-        ''.join(nav_items)
-        '<br><span style="font-size:0.45rem;color:#4b5060;">'
-        + f'{empresas}E {opps}O {contactos}C {pipeline}P' + '</span>'
-    )
+    # TODO JUNTO: logo + nav + stats PEGADOS
+    html = '<b style="font-size:0.9rem;color:#fff;">CAVA</b>'
+    html += '<span style="font-size:0.5rem;color:#4b5060;margin-left:3px;">Agente Comercial</span>'
+    html += ''.join(nav_items)
+    html += '<br><span style="font-size:0.45rem;color:#4b5060;">' + f'{empresas}E {opps}O {contactos}C {pipeline}P</span>'
 
     st.sidebar.markdown(html, unsafe_allow_html=True)
     st.sidebar.caption('v0.2')
