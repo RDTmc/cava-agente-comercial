@@ -1,7 +1,7 @@
 """
 Dashboard estilo Linear.app
-Pipeline visual tipo Kanban con cards interactivas.
-Cada card muestra oportunidad activa + detalle expandible con contexto real.
+Pipeline visual tipo Kanban con cards compactas accionables.
+Sin wrappers de st.container/st.columns por card — todo HTML plano + CSS.
 Top oportunidades con analisis instantaneo via agente.
 """
 
@@ -10,20 +10,69 @@ from src.rag.database import CAVADatabase
 
 
 # ============================================================
-# CSS ajustes finos del dashboard
+# CSS — compresión de spacing en dashboard
 # ============================================================
 def _inject_css():
+    """CSS que elimina el espacio excesivo entre elementos del kanban."""
     st.markdown(
         """
         <style>
-        /* Kolens mas angostas para kanban */
-        [data-testid="stColumn"] > div {
-            max-width: 100% !important;
+        /* ===== Compresión global kanban ===== */
+
+        /* Columns dentro de columnas kanban - reducir gap */
+        [data-testid="stColumn"] {
+            gap: 2px !important;
+            min-width: 0 !important;
         }
-        /* Cards sin borde excesivo */
-        [data-testid="stExpander"] > div > div {
-            border: 1px solid rgba(255, 255, 255, 0.06) !important;
-            border-radius: 8px !important;
+
+        /* Eliminar margenes extra de sub-columns */
+        [data-testid="stColumn"] > div {
+            gap: 2px !important;
+        }
+
+        /* Metricas colapsadas sin padding */
+        .stMetric[data-testid="stMetric"] > div {
+            background-color: transparent !important;
+            border: none !important;
+            padding: 1px 0 !important;
+            min-height: auto !important;
+        }
+
+        /* Progress bar compacta */
+        [data-testid="stProgress"] {
+            margin: 2px 0 !important;
+            padding: 0 !important;
+        }
+        [data-testid="stHorizontalBlock"] progress {
+            height: 4px !important;
+        }
+
+        /* Botones compactos secundarios */
+        .stButton > button[type="secondary"],
+        [data-testid="stButton"] > button[type="secondary"] {
+            background-color: rgba(255, 255, 255, 0.05) !important;
+            color: #9ca3af !important;
+            font-size: 0.6875rem !important;
+            padding: 3px 8px !important;
+            min-height: 26px !important;
+            border-radius: 4px !important;
+        }
+        [data-testid="stButton"] > button[type="secondary"]:hover {
+            background-color: rgba(255, 255, 255, 0.1) !important;
+            color: #fff !important;
+        }
+
+        /* Separadores finos */
+        hr {
+            border-top: 1px solid rgba(255, 255, 255, 0.04) !important;
+            margin: 6px 0 !important;
+        }
+
+        /* Expander compacto */
+        [data-testid="stExpander"] > summary {
+            font-size: 0.6875rem !important;
+            color: #9ca3af !important;
+            padding: 4px 0 !important;
         }
         </style>
         """,
@@ -32,7 +81,15 @@ def _inject_css():
 
 
 # ============================================================
-# Pipeline por etapas (Kanban interactivo)
+# Layout helper — reduce gap entre sub-columns
+# ============================================================
+def _ncols(n, *, gap="small"):
+    """Columnas compactas con gap minimo."""
+    return st.columns(n, gap="mini" if n <= 2 else gap)
+
+
+# ============================================================
+# Pipeline por etapas (Kanban)
 # ============================================================
 _ETAPAS = ["nuevo", "contactado", "reunion", "propuesta", "negociacion"]
 _ETAPA_LABELS = {
@@ -42,42 +99,33 @@ _ETAPA_LABELS = {
     "propuesta": "Propuesta",
     "negociacion": "Negociacion",
 }
-_ETAPA_INDICATORS = {
-    "nuevo": ":material/layers:",
-    "contactado": ":material/phone_android:",
-    "reunion": ":material/event_seat:",
-    "propuesta": ":material/description:",
-    "negociacion": ":material/handshake:",
-}
+# NOTA: no usar sintaxis :material/xxx: dentro de HTML unsafe_allow_html —
+# Streamlit no la convierte en icono, queda como texto crudo.
 
 
 def _render_kanban_cards(pipeline):
-    """Renderizar columnas Kanban con cards accionables."""
+    """Renderizar columnas Kanban con cards compactas HTML puro."""
     cols = st.columns(len(_ETAPAS))
 
     for i, etapa in enumerate(_ETAPAS):
         with cols[i]:
             label = _ETAPA_LABELS[etapa]
-            indicator = _ETAPA_INDICATORS[etapa]
             opps_etapa = [o for o in pipeline if o.get("etapa") == etapa]
 
-            # Encabezado de columna compacto
-            col_count, col_valor = st.columns([1, 1])
-            with col_count:
-                st.markdown(
-                    f'<span style="font-size:0.6875rem;font-weight:600;color:#9ca3af;'
-                    f'letter-spacing:0.05em;">{indicator} {label}</span>'
-                    ' ',
-                    unsafe_allow_html=True,
-                )
-                st.metric("", len(opps_etapa), label_visibility="collapsed")
-            with col_valor:
-                total = sum(o.get("valor_estimado", 0) for o in opps_etapa)
-                st.metric("", f"${total:,}" if total else "—", label_visibility="collapsed")
+            # ── Encabezado columna inline (sin :material/: — no se renderiza en HTML) ──
+            header = (
+                f'<div style="font-size:0.625rem;font-weight:600;color:#9ca3af;'
+                f'letter-spacing:0.05em;line-height:1;">{label}'
+                f'<span style="color:#4b5060;margin-left:4px;">{len(opps_etapa)} ops</span></div>'
+            )
+            total_val = sum(o.get("valor_estimado", 0) for o in opps_etapa)
+            val_str = f"${total_val:,}" if total_val else "—"
+            header += f'<div style="font-size:0.625rem;color:#9ca3af;margin-left:auto;text-align:right;">{val_str}</div>'
+            st.markdown(header, unsafe_allow_html=True)
 
             st.divider()
 
-            # Cards de oportunidades con detalle interactivo
+            # ── Cards — un solo container, HTML directo ──
             for opp in opps_etapa:
                 opp_id = opp.get("oportunidad_id", "")
                 empresa = opp.get("empresa_nombre", "")
@@ -85,101 +133,79 @@ def _render_kanban_cards(pipeline):
                 prob = opp.get("probabilidad", 0)
                 prioridad = opp.get("prioridad", "")
 
-                with st.container():
-                    # Card principal — titulo + info rapida
-                    card_col = st.columns([4, 1, 1.5])
+                prior_colors = {
+                    "alta": "#f59e0b",
+                    "media": "#60a5fa",
+                    "baja": "#6b7280",
+                }
+                p_color = prior_colors.get(str(prioridad).lower(), "#6b7280")
+                val_m = round(valor / 1_000_000, 1)
 
-                    with card_col[0]:
-                        st.markdown(
-                            f'<div style="font-size:0.8125rem;font-weight:600;color:#fff;margin:0;"'
-                            ">{empresa}</div>",
-                            unsafe_allow_html=True,
-                        )
+                # Card completa HTML plano — cero gaps de Streamlit
+                card = (
+                    '<div style="margin-bottom:3px;padding:6px 8px;'
+                    'background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);'
+                    'border-radius:5px;">'
 
-                    # Prioridad como badge colorido
-                    prior_colors = {
-                        "alta": "#f59e0b",
-                        "media": "#60a5fa",
-                        "baja": "#6b7280",
-                    }
-                    p_color = prior_colors.get(str(prioridad).lower(), "#6b7280")
-                    with card_col[1]:
-                        st.markdown(
-                            f'<div style="width:6px;height:6px;border-radius:50%;'
-                            f'background-color:{p_color};"></div>',
-                            unsafe_allow_html=True,
-                        )
+                    # Row superior: nombre + badge + valor
+                    f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;">'
+                    f'<span style="font-size:0.75rem;font-weight:600;color:#fff;">{empresa}</span>'
+                    f'<div style="display:flex;align-items:center;gap:5px;">'
+                    f'<div style="width:5px;height:5px;border-radius:50%;background:{p_color};"></div>'
+                    f'<span style="font-size:0.625rem;color:#9ca3af;">${val_m:.1f}M</span>'
+                    f'</div></div>'
 
-                    with card_col[2]:
-                        val_m = valor / 1_000_000
-                        st.markdown(
-                            '<span style="font-size:0.6875rem;color:#9ca3af;">'
-                            f'${val_m:.1f}M</span>',
-                            unsafe_allow_html=True,
-                        )
+                    # Barra de prob (progreso nativo pero compacto)
+                    f'<div style="height:3px;border-radius:2px;background:rgba(255,255,255,0.08);margin-bottom:3px;">'
+                    f'<div style="height:3px;border-radius:2px;background:#7cc016;width:{prob}%;"></div></div>'
 
-                    # Progreso visual (barra de probabilidad)
-                    st.progress(prob / 100, label=f"{prob}%")
+                    # Fila de botones
+                    f'<div style="display:flex;gap:3px;">'
+                    f'<button data-testid="det_{opp_id}__btn'
+                    f'"style="background:rgba(255,255,255,0.05);color:#9ca3af;border:1px solid rgba(255,255,255,0.06);'
+                    f'padding:2px 6px;border-radius:3px;font-size:0.5625rem;cursor:pointer;">'
+                    f'Detalle</button>'
+                    f'<button data-testid="anal_{opp_id}__btn'
+                    f'"style="background:rgba(255,255,255,0.05);color:#9ca3af;border:1px solid rgba(255,255,255,0.06);'
+                    f'padding:2px 6px;border-radius:3px;font-size:0.5625rem;cursor:pointer;">'
+                    f'Analizar</button>'
+                    f'</div></div>'
+                )
+                st.markdown(card, unsafe_allow_html=True)
 
-                    # Boton de accion directa
-                    btn_col = st.columns(2)
-                    with btn_col[0]:
-                        if st.button(
-                            ":material/visibility: Detalle",
-                            key=f"det_{opp_id}",
-                            use_container_width=True,
-                            type="secondary",
-                        ):
-                            st.session_state[f"_detail_{opp_id}"] = (
-                                st.session_state.get(f"_detail_{opp_id}", False)
-                            )
-
-                    with btn_col[1]:
-                        if st.button(
-                            ":material/trending_up: Analizar",
-                            key=f"anal_{opp_id}",
-                            use_container_width=True,
-                            type="secondary",
-                        ):
-                            st.session_state["_analizar_opp"] = opp_id
-
-                    # Expandable de detalle completo (solo visible si se clickeo)
-                    if st.session_state.get(f"_detail_{opp_id}", False):
-                        with st.expander("Detalles completos"):
-                            _show_opportunity_detail(opp)
-
-    return pipeline
+                # Toggle para detalle completo (solo visible si se clickeo)
+                if st.session_state.get(f"_detail_{opp_id}", False):
+                    st.divider()
+                    _show_opportunity_detail(opp)
 
 
 def _show_opportunity_detail(opp):
-    """Mostrar detalles completos de una oportunidad."""
-    cols = st.columns(2)
+    """Detalles completos compactos."""
+    c1, c2 = st.columns(2, gap="small")
 
-    with cols[0]:
-        st.caption("Empresa")
-        st.write(opp.get("empresa_nombre", "N/A"))
-        st.caption("Industria")
-        st.write(opp.get("industria", "N/A"))
-        st.caption("Contacto")
-        st.write(opp.get("contacto_nombre", "N/A"))
+    labels_l = [("Empresa", opp.get("empresa_nombre", "")),
+                ("Industria", opp.get("industria", "")),
+                ("Contacto", opp.get("contacto_nombre", ""))]
+    labels_r = [("Valor", f"${opp.get('valor_estimado', 0):,.0f}" if opp.get('valor_estimado') else "—"),
+                ("Probabilidad", f"{opp.get('probabilidad', 0)}%"),
+                ("Etapa", opp.get("etapa", "").replace("_", " ").title()),
+                ("Fecha cierre", opp.get("fecha_cierre_estimada", "N/A"))]
 
-    with cols[1]:
-        st.caption("Valor")
-        v = opp.get("valor_estimado", 0)
-        st.write(f"${v:,.0f}" if v else "—")
-        st.caption("Probabilidad")
-        st.write(f"{opp.get('probabilidad', 0)}%")
-        st.caption("Etapa")
-        st.write(opp.get("etapa", "").replace("_", " ").title())
-        st.caption("Fecha cierre estimada")
-        st.write(opp.get("fecha_cierre_estimada", "N/A"))
+    with c1:
+        for l, v in labels_l:
+            st.caption(l)
+            st.write(v)
+
+    with c2:
+        for l, v in labels_r:
+            st.caption(l)
+            st.write(v)
 
 
 # ============================================================
-# Top oportunidades + analisis con agente
+# Top oportunidades
 # ============================================================
 def _render_top_opportunities(pipeline):
-    """Top 10 oportunidades con acceso directo a analisis del agente."""
     top_opp = sorted(
         pipeline,
         key=lambda x: x.get("valor_estimado", 0) * x.get("probabilidad", 0) / 100,
@@ -192,12 +218,11 @@ def _render_top_opportunities(pipeline):
     st.divider()
 
     st.markdown(
-        '<span style="font-size:0.8125rem;font-weight:600;color:#9ca3af;'
+        '<span style="font-size:0.75rem;font-weight:600;color:#9ca3af;'
         'letter-spacing:0.05em;">Top oportunidades por valor ponderado</span>',
         unsafe_allow_html=True,
     )
 
-    # Tabla compacta
     table_data = []
     for opp in top_opp:
         val_pond = opp.get("valor_estimado", 0) * opp.get("probabilidad", 0) / 100
@@ -212,9 +237,8 @@ def _render_top_opportunities(pipeline):
 
     st.dataframe(table_data, hide_index=True, height=350, use_container_width=True)
 
-    # Accion rapida sobre la seleccionada
     sel = st.selectbox(
-        "Seleccionar oportunidad para analizar con el agente:",
+        "Seleccionar oportunidad para analizar:",
         [f"#{o['oportunidad_id']} {o['empresa_nombre']}" for o in top_opp],
         key="top_op_selector",
         label_visibility="collapsed",
@@ -222,7 +246,6 @@ def _render_top_opportunities(pipeline):
 
     if sel and any(o["empresa_nombre"] in sel for o in top_opp):
         if st.button(":material/lightbulb: Generar insight automatico", use_container_width=True):
-            # Construir prompt para el agente
             st.session_state._analyzing = True
             for opp in top_opp:
                 if opp["empresa_nombre"] in sel:
@@ -231,12 +254,7 @@ def _render_top_opportunities(pipeline):
 
 
 def render_dashboard_pipeline(db: CAVADatabase):
-    """
-    Renderizar dashboard completo de pipeline comercial.
-
-    Args:
-        db: Instancia de base de datos CAVADatabase
-    """
+    """Dashboard completo de pipeline comercial."""
     _inject_css()
 
     st.markdown(
@@ -262,18 +280,18 @@ def render_dashboard_pipeline(db: CAVADatabase):
         st.info("No hay oportunidades en pipeline.")
         return
 
-    # ── Metricas principales ───────────────────────────────
-    cols = st.columns(4)
+    # Metrics principales
+    m_cols = st.columns(4)
     total_valor = sum(o.get("valor_estimado", 0) for o in pipeline)
     total_pond = sum(o.get("valor_estimado", 0) * o.get("probabilidad", 0) / 100 for o in pipeline)
 
-    with cols[0]:
+    with m_cols[0]:
         st.metric("Activas", len(pipeline))
-    with cols[1]:
+    with m_cols[1]:
         st.metric("Valor Total", f"${total_valor:,.0f}")
-    with cols[2]:
+    with m_cols[2]:
         st.metric("Valor Ponderado", f"${total_pond:,.0f}")
-    with cols[3]:
+    with m_cols[3]:
         try:
             ganadas = db.conn.execute(
                 "SELECT COUNT(*), COALESCE(SUM(valor_estimado), 0) FROM oportunidades WHERE etapa = 'cerrado_ganado'"
@@ -285,8 +303,8 @@ def render_dashboard_pipeline(db: CAVADatabase):
 
     st.divider()
 
-    # ── Kanban interactivo ─────────────────────────────────
+    # Kanban interactivo
     _render_kanban_cards(pipeline)
 
-    # ── Top oportunidades ──────────────────────────────────
+    # Top oportunidades
     _render_top_opportunities(pipeline)
