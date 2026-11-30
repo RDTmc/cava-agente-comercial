@@ -52,4 +52,3 @@ def render_sidebar_stats(db: CAVADatabase) -> None:
         '</div>',
         unsafe_allow_html=True,
     )
-    st.sidebar.caption("v0.2")
