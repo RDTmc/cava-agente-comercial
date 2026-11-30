@@ -12,7 +12,7 @@ from src.rag.database import CAVADatabase
 
 def notificar_cliente(
     db: CAVADatabase,
-    oportunidad_id: int,
+    oportunidad_id: Optional[int] = None,
     canal: str = "email",  # 'email', 'whatsapp', 'linkedin'
     tipo_mensaje: str = "seguimiento",  # 'seguimiento', 'propuesta', 'reactivacion', 'personalizado'
     plantilla_id: int = None,
@@ -40,6 +40,14 @@ def notificar_cliente(
     Returns:
         Dict con resultado del envío
     """
+    # Validar oportunidad_id requerido
+    if oportunidad_id is None:
+        return {
+            "enviado": False,
+            "error": "Se requiere oportunidad_id para notificar al cliente",
+            "requiere_aprobacion": False,
+        }
+
     # Verificar autonomía
     if requiere_aprobacion and not aprobado_humano:
         return {

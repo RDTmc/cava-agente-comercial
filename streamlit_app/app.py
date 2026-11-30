@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 load_dotenv()
 
 from src.agent.core import CAVAAgent
-from src.rag.database import init_db, get_db
+from src.rag.database import init_db
 from src.rag.embeddings import get_embeddings
 
 # Importar componentes
@@ -28,12 +28,11 @@ from streamlit_app.components.crm import render_explorar_crm
 
 st.set_page_config(
     page_title="CAVA Agente Comercial",
-    page_icon=None,
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-# Inyectar CSS del tema Vantage
+
 def _load_css():
     """Cargar archivo CSS del tema Vantage."""
     css_path = Path(__file__).parent / "styles" / "vantage.css"
@@ -50,10 +49,10 @@ _load_css()
 
 @st.cache_resource
 def inicializar_sistema():
-    """Inicializar BD, embeddings y agente (cacheado)."""
+    """Inicializar BD, embeddings y agente (cacheado por sesión)."""
     db = init_db("data/cava.duckdb")
     embeddings = get_embeddings()
-    agente = CAVAAgent(db)
+    agente = CAVAAgent(db)  # test_mode=True por defecto (env CAVA_TEST_MODE)
     return db, embeddings, agente
 
 
@@ -63,21 +62,33 @@ def main():
     if "pagina_activa" not in st.session_state:
         st.session_state["pagina_activa"] = "Chat"
 
-    # Inicializar sistema
-    db, embeddings, agente = inicializar_sistema()
+    # Inicializar sistema (cacheado)
+    try:
+        db, embeddings, agente = inicializar_sistema()
+    except Exception as e:
+        st.error(f"Error inicializando el sistema: {e}")
+        st.stop()
 
-    # Sidebar - obtener página activa
+    # Sidebar - obtener página seleccionada
     pagina = render_sidebar(db)
 
-    # Renderizar página seleccionada
-    if pagina == "Chat":
-        render_chat(agente)
-    elif pagina == "Dashboard":
-        render_dashboard_pipeline(db)
-    elif pagina == "Metricas":
-        render_metricas_agentes(agente)
-    elif pagina == "CRM":
-        render_explorar_crm(db)
+    # Renderizar página seleccionada con manejo de errores
+    try:
+        if pagina == "Chat":
+            render_chat(agente)
+        elif pagina == "Dashboard":
+            render_dashboard_pipeline(db)
+        elif pagina == "Metricas":
+            render_metricas_agentes(agente)
+        elif pagina == "CRM":
+            render_explorar_crm(db)
+        else:
+            # Fallback seguro si la página no es reconocida
+            st.session_state["pagina_activa"] = "Chat"
+            st.rerun()
+    except Exception as e:
+        st.error(f"Error renderizando página '{pagina}': {e}")
+        st.info("Intenta cambiar de página en la barra lateral.")
 
 
 if __name__ == "__main__":

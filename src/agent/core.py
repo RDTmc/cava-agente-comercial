@@ -122,12 +122,15 @@ class CAVAAgent:
     Usa LangGraph para gestión de estado y planificación adaptativa.
     """
 
-    def __init__(self, db: CAVADatabase = None, test_mode: bool = False):
+    def __init__(self, db: CAVADatabase = None, test_mode: bool = None):
         self.db = db or get_db()
         self.embeddings = get_embeddings()
         self.planner = Planner(self.db, self.embeddings)
         self.memoria_corta = ShortTermMemory()
         self.memoria_larga = LongTermMemory(self.db, self.embeddings)
+        # Determinar test_mode: parametro > variable de entorno > True por defecto
+        if test_mode is None:
+            test_mode = os.getenv("CAVA_TEST_MODE", "true").lower() == "true"
         self.test_mode = test_mode
 
         # Configurar LLMs por rol
@@ -654,6 +657,66 @@ REGLAS:
     # INTERFAZ PÚBLICA
     # ============================================================
 
+    def _construir_respuesta_usuario(self, estado: Dict[str, Any], mensaje: str) -> str:
+        """Construir respuesta legible para el usuario a partir del estado final (dict)."""
+        agente = estado.get("agente_activo") or "orquestador"
+        resultados = estado.get("resultados_tools") or {}
+        error = estado.get("error")
+
+        if error:
+            return f"⚠️ Ocurrió un error procesando tu solicitud: {error}"
+
+        # Si el director comercial revisó el pipeline
+        if "director_comercial" in resultados:
+            d = resultados["director_comercial"]
+            if isinstance(d, dict):
+                lineas = [
+                    f"📊 **Director Comercial** ha revisado el pipeline.",
+                    f"- Oportunidades activas revisadas: {d.get('pipeline_revisado', 0)}",
+                ]
+                acciones = d.get("acciones_sugeridas", [])
+                if acciones:
+                    lineas.append(f"- Acciones sugeridas: {', '.join(acciones)}")
+                if estado.get("requiere_aprobacion_humano"):
+                    lineas.append("\n⚠️ Algunas acciones requieren tu aprobación humana.")
+                return "\n".join(lineas)
+
+        # Si hubo investigación
+        if "investigacion" in resultados:
+            inv = resultados["investigacion"]
+            if isinstance(inv, dict) and inv.get("estado") != "sin_lead_id":
+                lead = inv.get("lead", {})
+                casos = inv.get("casos_similares", [])
+                lineas = [f"🔍 **Investigador** ha completado la investigación."]
+                if lead and isinstance(lead, dict):
+                    lineas.append(f"- Empresa: {lead.get('nombre', 'N/A')}")
+                    lineas.append(f"- Industria: {lead.get('industria', 'N/A')}")
+                    lineas.append(f"- Tamaño: {lead.get('tamaño', 'N/A')}")
+                    lineas.append(f"- Región: {lead.get('region', 'N/A')}")
+                if casos:
+                    lineas.append(f"- Casos similares encontrados: {len(casos)}")
+                return "\n".join(lineas)
+
+        # Si se generó una propuesta
+        if "generar_propuesta" in resultados:
+            prop = resultados["generar_propuesta"]
+            if isinstance(prop, dict):
+                return f"📄 **Redactor** ha generado la propuesta comercial.\n\n{prop.get('contenido', prop.get('documento', 'Propuesta generada.'))}"
+
+        # Si se usaron otras herramientas
+        if resultados:
+            tools = ", ".join(resultados.keys())
+            return f"✅ Procesado correctamente. Tools ejecutadas: {tools}."
+
+        # Respuesta por defecto según el agente activo
+        respuestas_default = {
+            "orquestador": "Entendido. He recibido tu solicitud y la estoy procesando. ¿En qué más puedo ayudarte con tu pipeline comercial?",
+            "investigador": "Investigación completada. ¿Necesitas más detalles sobre algún lead o empresa específica?",
+            "director_comercial": "Pipeline revisado. ¿Quieres que priorice alguna oportunidad en particular?",
+            "redactor": "Documento generado. ¿Necesitas ajustes en la propuesta o el email?",
+        }
+        return respuestas_default.get(agente, "Procesado correctamente. ¿En qué más puedo ayudarte?")
+
     def procesar_mensaje(self, mensaje: str, lead_id: int = None, oportunidad_id: int = None) -> Dict:
         """Procesar mensaje del usuario y retornar respuesta."""
         estado_inicial = AgentState(
@@ -666,15 +729,11 @@ REGLAS:
         # Ejecutar grafo con límite de recursión
         resultado = self.grafo.invoke(estado_inicial, config={"recursion_limit": 50})
 
-        # Extraer última respuesta del asistente
-        ultima_respuesta = ""
-        for msg in reversed(resultado.get("historial_mensajes", [])):
-            if isinstance(msg, AIMessage) and not msg.content.startswith("["):
-                ultima_respuesta = msg.content
-                break
+        # Construir respuesta visible para el usuario
+        ultima_respuesta = self._construir_respuesta_usuario(resultado, mensaje)
 
         return {
-            "respuesta": ultima_respuesta or "Procesado internamente.",
+            "respuesta": ultima_respuesta,
             "estado": resultado,
             "agente_activo": resultado.get("agente_activo"),
             "requiere_aprobacion": resultado.get("requiere_aprobacion_humano", False),

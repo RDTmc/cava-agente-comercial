@@ -15,30 +15,58 @@ def render_explorar_crm(db: CAVADatabase):
     Args:
         db: Instancia de base de datos CAVADatabase
     """
-    st.markdown(f'<div class="main-header">{icon("database")} Explorar CRM</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
+        f'{icon("database")} Explorar CRM</div>',
+        unsafe_allow_html=True,
+    )
 
-    tab1, tab2, tab3, tab4 = st.tabs(["Empresas", "Contactos", "Oportunidades", "Documentos Conocimiento"])
+    tab1, tab2, tab3, tab4 = st.tabs(
+        ["Empresas", "Contactos", "Oportunidades", "Documentos Conocimiento"]
+    )
 
     with tab1:
-        empresas = db.buscar_empresas(limite=50)
+        try:
+            empresas = db.buscar_empresas(limite=50)
+        except Exception as e:
+            st.error(f"Error cargando empresas: {e}")
+            empresas = []
         for emp in empresas:
-            with st.expander(f"{emp['nombre']} ({emp['industria']}, {emp['tamaño']}) - Score: {emp['score_calidad']}"):
+            with st.expander(
+                f"{emp.get('nombre', 'N/A')} ({emp.get('industria', 'N/A')}, {emp.get('tamaño', 'N/A')}) - Score: {emp.get('score_calidad', 'N/A')}"
+            ):
                 st.json(emp)
 
     with tab2:
-        contactos = db.conn.execute("SELECT * FROM contactos ORDER BY fecha_creacion DESC LIMIT 50").fetchall()
-        for c in contactos:
+        try:
+            rows = db.conn.execute(
+                "SELECT * FROM contactos ORDER BY fecha_creacion DESC LIMIT 50"
+            ).fetchall()
             cols = [desc[0] for desc in db.conn.description]
-            st.json(dict(zip(cols, c)))
+            for c in rows:
+                st.json(dict(zip(cols, c)))
+        except Exception as e:
+            st.error(f"Error cargando contactos: {e}")
 
     with tab3:
-        pipeline = db.obtener_pipeline()
+        try:
+            pipeline = db.obtener_pipeline()
+        except Exception as e:
+            st.error(f"Error cargando oportunidades: {e}")
+            pipeline = []
         for opp in pipeline:
-            with st.expander(f"#{opp['oportunidad_id']} {opp['empresa_nombre']} - {opp['etapa']}"):
+            with st.expander(
+                f"#{opp.get('oportunidad_id', 'N/A')} {opp.get('empresa_nombre', 'N/A')} - {opp.get('etapa', 'N/A')}"
+            ):
                 st.json(opp)
 
     with tab4:
-        docs = db.conn.execute("SELECT id, titulo, categoria, fecha_creacion FROM documentos_conocimiento ORDER BY fecha_creacion DESC LIMIT 20").fetchall()
-        for d in docs:
+        try:
+            rows = db.conn.execute(
+                "SELECT id, titulo, categoria, fecha_creacion FROM documentos_conocimiento ORDER BY fecha_creacion DESC LIMIT 20"
+            ).fetchall()
             cols = [desc[0] for desc in db.conn.description]
-            st.json(dict(zip(cols, d)))
+            for d in rows:
+                st.json(dict(zip(cols, d)))
+        except Exception as e:
+            st.error(f"Error cargando documentos: {e}")
