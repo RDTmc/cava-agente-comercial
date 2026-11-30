@@ -71,10 +71,14 @@ def main():
     # Navegacion NATIVA de Streamlit (st.navigation + st.Page):
     # iconos Material, item activo resaltado, hover — sin CSS ni botones manuales
     paginas = [
-        st.Page(lambda: render_chat(agente), title="Chat", icon=":material/chat:", default=True),
-        st.Page(lambda: render_dashboard_pipeline(db), title="Dashboard", icon=":material/dashboard:"),
-        st.Page(lambda: render_metricas_agentes(agente), title="Metrics", icon=":material/insights:"),
-        st.Page(lambda: render_explorar_crm(db), title="CRM", icon=":material/database:"),
+        st.Page(lambda: render_chat(agente), title="Chat", icon=":material/chat:",
+                url_path="chat", default=True),
+        st.Page(lambda: render_dashboard_pipeline(db), title="Dashboard", icon=":material/dashboard:",
+                url_path="dashboard"),
+        st.Page(lambda: render_metricas_agentes(agente), title="Metrics", icon=":material/insights:",
+                url_path="metrics"),
+        st.Page(lambda: render_explorar_crm(db), title="CRM", icon=":material/database:",
+                url_path="crm"),
     ]
     pg = st.navigation(paginas)
 
