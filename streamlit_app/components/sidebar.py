@@ -36,37 +36,38 @@ def render_sidebar(db: CAVADatabase) -> str:
     Returns:
         str: Clave de la página activa ("Chat", "Dashboard", "Metricas", "CRM")
     """
-    # Título del sidebar (sin íconos Material dentro de HTML, que Streamlit no renderiza)
+    # Título del sidebar
     st.sidebar.markdown(
-        '<div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1.25rem;">'
-        '<div style="font-size:1.125rem; font-weight:700; color:#e8eaf2;">CAVA Agente Comercial</div>'
-        '</div>',
+        '<div style="font-size:1.1rem; font-weight:700; color:#e8eaf2; margin-bottom:1.25rem;">'
+        "CAVA Agente Comercial</div>",
         unsafe_allow_html=True,
     )
 
-    # Navegación con radio (texto plano, sin íconos embebidos que rompan el retorno de valor)
+    # Navegación con radio — las claves deben coincidir exactamente con lo que espera app.py
     st.sidebar.markdown("**Navegación**")
 
-    pagina = st.sidebar.radio(
+    pagina_label = st.sidebar.radio(
         "",
         [
-            "Chat con Agente",
-            "Dashboard Pipeline",
-            "Métricas Agentes",
-            "Explorar CRM",
+            ":material/message: Chat",
+            ":material/dashboard: Dashboard",
+            ":material/insights: Métricas",
+            ":material/database: CRM",
         ],
         label_visibility="collapsed",
         key="sidebar_radio",
     )
 
-    # Mapear selección a clave de página
+    # Mapeo estricto label → clave
     mapa_pagina = {
-        "Chat con Agente": "Chat",
-        "Dashboard Pipeline": "Dashboard",
-        "Métricas Agentes": "Metricas",
-        "Explorar CRM": "CRM",
+        ":material/message: Chat": "Chat",
+        ":material/dashboard: Dashboard": "Dashboard",
+        ":material/insights: Métricas": "Metricas",
+        ":material/database: CRM": "CRM",
     }
-    st.session_state["pagina_activa"] = mapa_pagina[pagina]
+
+    pagina_clave = mapa_pagina.get(pagina_label, "Chat")
+    st.session_state["pagina_activa"] = pagina_clave
 
     st.sidebar.divider()
 
