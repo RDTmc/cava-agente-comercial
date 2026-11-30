@@ -3,8 +3,105 @@ Componente de explorador de CRM.
 Permite navegar por empresas, contactos, oportunidades y documentos de conocimiento.
 """
 
+import unicodedata
+
 import streamlit as st
+import streamlit.components.v1 as components
 from src.rag.database import CAVADatabase
+
+
+def _norm_text(s: str) -> str:
+    """Normalizar texto: minúsculas y sin tildes (lacteos == Lácteos)."""
+    s = unicodedata.normalize("NFD", str(s))
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return s.lower()
+
+
+# Buscador en vivo: se inyecta en el DOM padre (mismo origen) y filtra las
+# cards client-side. Sin Enter, sin tildes, con sugerencias al escribir.
+_SEARCH_JS = """
+<!DOCTYPE html>
+<html><body>
+<script>
+(function () {
+  const pdoc = window.parent.document;
+  const root = pdoc.getElementById('crm-search-root');
+  if (!root || root.dataset.init === '1') return;
+  root.dataset.init = '1';
+
+  const cards = [...pdoc.querySelectorAll('.crm-card')];
+  if (!cards.length) return;
+  const norm = s => (s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const names = [...new Set(cards.map(c => c.dataset.name || ''))].filter(Boolean);
+
+  root.innerHTML = `
+    <div style="position:relative;max-width:420px;margin:0 0 12px 0;">
+      <input id="crm-q" type="text" placeholder="Buscar por nombre, industria o ciudad…"
+        style="width:100%;box-sizing:border-box;background:#121826;color:#e8eaf2;
+        border:1px solid #2a3446;border-radius:6px;padding:9px 12px;
+        font-size:0.875rem;font-family:inherit;outline:none;" autocomplete="off" />
+      <div class="crm-count" style="font-size:0.75rem;color:#6b7280;margin-top:6px;"></div>
+      <div class="crm-dd" style="display:none;position:absolute;left:0;right:0;top:100%;
+        margin-top:4px;background:#121826;border:1px solid #2a3446;border-radius:6px;
+        z-index:9999;max-height:240px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,0.5);"></div>
+    </div>
+    <div class="crm-empty" style="display:none;font-size:0.875rem;color:#a5a9b8;margin:8px 0;">
+      Sin resultados para la búsqueda.
+    </div>`;
+
+  const input = root.querySelector('#crm-q');
+  const dd = root.querySelector('.crm-dd');
+  const count = root.querySelector('.crm-count');
+  const empty = root.querySelector('.crm-empty');
+
+  function apply(q) {
+    const nq = norm(q);
+    let vis = 0;
+    cards.forEach(c => {
+      const ok = !nq || norm(c.dataset.search).includes(nq);
+      c.style.display = ok ? '' : 'none';
+      if (ok) vis++;
+    });
+    count.textContent = nq ? (vis + ' de ' + cards.length + ' empresas') : (cards.length + ' empresas');
+    empty.style.display = (nq && vis === 0) ? 'block' : 'none';
+  }
+
+  input.addEventListener('input', () => {
+    const q = input.value;
+    apply(q);
+    const nq = norm(q);
+    dd.innerHTML = '';
+    if (q) {
+      const matches = names.filter(n => norm(n).includes(nq)).slice(0, 8);
+      matches.forEach(n => {
+        const item = pdoc.createElement('div');
+        item.textContent = n;
+        item.style.cssText = 'padding:8px 12px;font-size:0.8125rem;color:#e8eaf2;cursor:pointer;';
+        item.addEventListener('mouseenter', () => { item.style.background = '#1c2436'; });
+        item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
+        item.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          input.value = n;
+          apply(n);
+          dd.style.display = 'none';
+        });
+        dd.appendChild(item);
+      });
+      dd.style.display = matches.length ? 'block' : 'none';
+    } else {
+      dd.style.display = 'none';
+    }
+  });
+  input.addEventListener('blur', () => setTimeout(() => { dd.style.display = 'none'; }, 150));
+  input.addEventListener('focus', () => {
+    if (input.value) input.dispatchEvent(new Event('input'));
+  });
+
+  apply('');
+})();
+</script>
+</body></html>
+"""
 
 
 def render_explorar_crm(db: CAVADatabase):
@@ -37,26 +134,11 @@ def render_explorar_crm(db: CAVADatabase):
                        for p in ("test", "pytest", "demo", "dummy", "fixture"))
         ]
 
-        # Filtro de búsqueda por nombre/industria/ciudad
-        filtro = st.text_input(
-            "Buscar", placeholder="Filtrar por nombre, industria o ciudad…"
-        )
-        if filtro:
-            f = filtro.lower()
-            empresas = [
-                emp for emp in empresas
-                if f in str(emp.get("nombre", "")).lower()
-                or f in str(emp.get("industria", "")).lower()
-                or f in str(emp.get("ciudad", "")).lower()
-            ]
-
         # Ordenar por Score descendente (los mejores leads primero)
         empresas.sort(key=lambda e: float(e.get("score_calidad") or 0), reverse=True)
 
-        st.caption("Score de fit: calidad de match con CAVA, 0–100")
-
         if not empresas:
-            st.info("Sin resultados para la búsqueda.")
+            st.info("Sin empresas registradas.")
         else:
             # Badge de score con color semántico: verde >=80, ámbar 60-79, gris <60
             def _badge_score(score: float) -> str:
@@ -80,8 +162,11 @@ def render_explorar_crm(db: CAVADatabase):
                 ubic = f"{ciudad}, {region}".strip(", ") if ciudad else region
                 tam = emp.get("tamaño") or "—"
                 ind = emp.get("industria") or "—"
+                # Texto de búsqueda normalizado (sin tildes) para match flexible
+                searchable = _norm_text(f"{emp.get('nombre', '')} {ind} {ciudad} {region}")
                 cards.append(
-                    '<div class="crm-card" style="background:#121826;border:1px solid #2a3446;'
+                    f'<div class="crm-card" data-name="{emp.get("nombre", "")}" data-search="{searchable}" '
+                    'style="background:#121826;border:1px solid #2a3446;'
                     'border-radius:6px;padding:14px 16px;height:100%;box-sizing:border-box;">'
                     '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">'
                     f'<div style="font-weight:700;font-size:0.9375rem;color:#e8eaf2;line-height:1.3;">{emp.get("nombre", "—")}</div>'
@@ -92,6 +177,9 @@ def render_explorar_crm(db: CAVADatabase):
                     '</div>'
                 )
 
+            # Ancla para el buscador (se inyecta desde el iframe del componente)
+            st.markdown('<div id="crm-search-root"></div>', unsafe_allow_html=True)
+
             # Cuadrícula ecuanime 3 columnas: un solo grid con celdas 1fr —
             # todas las filas quedan con la misma altura entre sí.
             st.markdown(
@@ -99,6 +187,11 @@ def render_explorar_crm(db: CAVADatabase):
                 + "".join(cards) + "</div>",
                 unsafe_allow_html=True,
             )
+
+            # Buscador en vivo: filtra mientras se escribe (sin Enter), ignora
+            # tildes/mayúsculas y muestra sugerencias de nombres. Todo corre
+            # en el navegador (client-side) sobre las cards ya renderizadas.
+            components.html(_SEARCH_JS, height=0, scrolling=False)
 
     with tab2:
         try:
