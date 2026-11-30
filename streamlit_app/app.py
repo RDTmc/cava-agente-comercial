@@ -8,6 +8,7 @@ Colores hexadecimales del tema Vantage. Tipografía del sistema.
 import streamlit as st
 import sys
 import os
+import re
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -387,14 +388,15 @@ def render_sidebar(db, agente):
         index=["Chat", "Dashboard", "Metricas", "CRM"].index(st.session_state.get("pagina_activa", "Chat")),
     )
 
-    # Mapear selección a clave
+    # Mapear selección a clave (limpiar prefijo :material/nombre: del string devuelto por radio)
+    pagina_limpia = re.sub(r":material/\w+:\s*", "", pagina)
     mapa_pagina = {
         "Chat con Agente": "Chat",
         "Dashboard Pipeline": "Dashboard",
         "Métricas Agentes": "Metricas",
         "Explorar CRM": "CRM",
     }
-    st.session_state["pagina_activa"] = mapa_pagina[pagina]
+    st.session_state["pagina_activa"] = mapa_pagina[pagina_limpia]
 
     st.sidebar.divider()
 
