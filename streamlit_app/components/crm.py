@@ -5,7 +5,6 @@ Permite navegar por empresas, contactos, oportunidades y documentos de conocimie
 
 import streamlit as st
 from src.rag.database import CAVADatabase
-from streamlit_app.utils.icons import icon
 
 
 def render_explorar_crm(db: CAVADatabase):
@@ -16,8 +15,8 @@ def render_explorar_crm(db: CAVADatabase):
         db: Instancia de base de datos CAVADatabase
     """
     st.markdown(
-        f'<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
-        f'{icon("database")} Explorar CRM</div>',
+        '<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
+        "Explorar CRM</div>",
         unsafe_allow_html=True,
     )
 

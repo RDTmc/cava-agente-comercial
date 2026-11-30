@@ -5,18 +5,10 @@ Permite interactuar con el orquestador, investigador, director comercial y redac
 
 import streamlit as st
 from src.agent.core import CAVAAgent
-from streamlit_app.utils.icons import icon
 
 
 def _agent_badge(agente_nombre: str):
-    """Renderizar badge del agente con ícono Material (solo en markdown, funciona)."""
-    icono_map = {
-        "orquestador": "cpu",
-        "investigador": "search",
-        "director_comercial": "work",
-        "redactor": "edit",
-    }
-    icono = icon(icono_map.get(agente_nombre, "circle"))
+    """Renderizar badge del agente (sin ícono Material dentro de HTML, que Streamlit no renderiza)."""
     color_map = {
         "orquestador": "#84cc16",
         "investigador": "#e8eaf2",
@@ -28,7 +20,7 @@ def _agent_badge(agente_nombre: str):
         f'<span style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.35rem 0.9rem; '
         f'border-radius:999px; font-size:0.75rem; font-weight:600; margin-bottom:0.75rem; '
         f'text-transform:uppercase; letter-spacing:0.05em; background-color:#1a2233; '
-        f'color:{color}; border:1px solid {color};">{icono} {agente_nombre.upper()}</span>',
+        f'color:{color}; border:1px solid {color};">{agente_nombre.upper()}</span>',
         unsafe_allow_html=True,
     )
 
@@ -41,8 +33,8 @@ def render_chat(agente: CAVAAgent):
         agente: Instancia de CAVAAgent
     """
     st.markdown(
-        f'<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
-        f'{icon("message")} Chat con Agente Comercial</div>',
+        '<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
+        "Chat con Agente Comercial</div>",
         unsafe_allow_html=True,
     )
     st.markdown(
@@ -95,7 +87,7 @@ def render_chat(agente: CAVAAgent):
         for msg in st.session_state.chat_history:
             with st.chat_message(msg["role"]):
                 if msg["role"] == "assistant":
-                    _agent_badge(msg.get("agente", "orquestador"))
+                    _agent_badge_text(msg.get("agente", "orquestador"))
                 st.markdown(msg["content"])
 
     # Input de chat

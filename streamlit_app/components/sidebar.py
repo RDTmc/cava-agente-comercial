@@ -5,7 +5,6 @@ Contiene navegación y estadísticas rápidas del CRM.
 
 import streamlit as st
 from src.rag.database import CAVADatabase
-from streamlit_app.utils.icons import icon
 
 
 def _safe_metric(label, get_value):
@@ -37,12 +36,11 @@ def render_sidebar(db: CAVADatabase) -> str:
     Returns:
         str: Clave de la página activa ("Chat", "Dashboard", "Metricas", "CRM")
     """
-    # Título del sidebar con ícono Material (funciona en markdown)
+    # Título del sidebar (sin íconos Material dentro de HTML, que Streamlit no renderiza)
     st.sidebar.markdown(
-        f'<div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1.25rem;">'
-        f'{icon("building")}'
-        f'<div style="font-size:1.125rem; font-weight:700; color:#e8eaf2;">CAVA Agente Comercial</div>'
-        f'</div>',
+        '<div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1.25rem;">'
+        '<div style="font-size:1.125rem; font-weight:700; color:#e8eaf2;">CAVA Agente Comercial</div>'
+        '</div>',
         unsafe_allow_html=True,
     )
 

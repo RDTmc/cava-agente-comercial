@@ -5,7 +5,6 @@ Muestra métricas principales, Kanban por etapas y top 10 oportunidades.
 
 import streamlit as st
 from src.rag.database import CAVADatabase
-from streamlit_app.utils.icons import icon
 
 
 def render_dashboard_pipeline(db: CAVADatabase):
@@ -16,8 +15,8 @@ def render_dashboard_pipeline(db: CAVADatabase):
         db: Instancia de base de datos CAVADatabase
     """
     st.markdown(
-        f'<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
-        f'{icon("dashboard")} Dashboard Pipeline Comercial</div>',
+        '<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
+        "Dashboard Pipeline Comercial</div>",
         unsafe_allow_html=True,
     )
 
@@ -95,8 +94,8 @@ def render_dashboard_pipeline(db: CAVADatabase):
 
     # Top 10 oportunidades por valor ponderado
     st.markdown(
-        f'<div style="font-size:1.25rem; font-weight:700; color:#e8eaf2; margin:0 0 1.25rem 0; text-align:center;">'
-        f'{icon("bar_chart")} Top 10 Oportunidades (Valor Ponderado)</div>',
+        '<div style="font-size:1.25rem; font-weight:700; color:#e8eaf2; margin:0 0 1.25rem 0; text-align:center;">'
+        "Top 10 Oportunidades (Valor Ponderado)</div>",
         unsafe_allow_html=True,
     )
     top_opp = sorted(

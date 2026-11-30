@@ -5,7 +5,6 @@ Muestra estadísticas de uso por agente: ejecuciones, latencia, tasa éxito, tok
 
 import streamlit as st
 from src.agent.core import CAVAAgent
-from streamlit_app.utils.icons import icon
 
 
 def render_metricas_agentes(agente: CAVAAgent):
@@ -16,8 +15,8 @@ def render_metricas_agentes(agente: CAVAAgent):
         agente: Instancia de CAVAAgent
     """
     st.markdown(
-        f'<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
-        f'{icon("activity")} Métricas de Agentes (Observabilidad)</div>',
+        '<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
+        "Métricas de Agentes (Observabilidad)</div>",
         unsafe_allow_html=True,
     )
 
@@ -47,7 +46,6 @@ def render_metricas_agentes(agente: CAVAAgent):
 
             st.markdown(
                 f'<div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.75rem;">'
-                f'{icon(icono_name)}'
                 f'<div>'
                 f'<div style="font-weight:700; font-size:1rem; color:#e8eaf2;">{titulo}</div>'
                 f'<div style="font-size:0.8rem; color:#a5a9b8;">{desc}</div>'
@@ -67,7 +65,7 @@ def render_metricas_agentes(agente: CAVAAgent):
             total_tokens = s.get("total_tokens_entrada", 0) + s.get("total_tokens_salida", 0)
             st.markdown(
                 f'<p style="color:#6b7280; font-size:0.875rem; margin-top:0.5rem;">'
-                f'{icon("refresh")} Tokens: {total_tokens:,}</p>',
+                f"Tokens: {total_tokens:,}</p>",
                 unsafe_allow_html=True,
             )
 
