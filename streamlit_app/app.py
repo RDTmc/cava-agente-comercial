@@ -72,7 +72,7 @@ def main():
                 url_path="chat", default=True),
         st.Page(lambda: render_dashboard_pipeline(db), title="Dashboard", icon=":material/dashboard:",
                 url_path="dashboard"),
-        st.Page(lambda: render_metricas_agentes(agente), title="Metrics", icon=":material/insights:",
+        st.Page(lambda: render_metricas_agentes(agente), title="Métricas", icon=":material/insights:",
                 url_path="metrics"),
         st.Page(lambda: render_explorar_crm(db), title="CRM", icon=":material/database:",
                 url_path="crm"),

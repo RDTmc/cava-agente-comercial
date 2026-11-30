@@ -128,9 +128,34 @@ def render_explorar_crm(db: CAVADatabase):
     Args:
         db: Instancia de base de datos CAVADatabase
     """
+    # Contadores del header (excluyendo empresas de prueba)
+    try:
+        n_empresas = db.conn.execute(
+            "SELECT COUNT(*) FROM empresas WHERE "
+            "LOWER(nombre) NOT LIKE '%test%' AND LOWER(nombre) NOT LIKE '%pytest%' "
+            "AND LOWER(nombre) NOT LIKE '%demo%' AND LOWER(nombre) NOT LIKE '%dummy%' "
+            "AND LOWER(nombre) NOT LIKE '%fixture%'"
+        ).fetchone()[0]
+        n_oportunidades = db.conn.execute(
+            "SELECT COUNT(*) FROM v_pipeline_completo WHERE "
+            "LOWER(empresa_nombre) NOT LIKE '%test%' AND LOWER(empresa_nombre) NOT LIKE '%pytest%' "
+            "AND LOWER(empresa_nombre) NOT LIKE '%demo%' AND LOWER(empresa_nombre) NOT LIKE '%dummy%' "
+            "AND LOWER(empresa_nombre) NOT LIKE '%fixture%'"
+        ).fetchone()[0]
+        n_contactos = db.conn.execute("SELECT COUNT(*) FROM contactos").fetchone()[0]
+        n_documentos = db.conn.execute("SELECT COUNT(*) FROM documentos_conocimiento").fetchone()[0]
+    except Exception:
+        n_empresas = n_oportunidades = n_contactos = n_documentos = 0
+
     st.markdown(
-        '<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
+        '<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.25rem 0; text-align:center;">'
         "Explorar CRM</div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        f'<div style="font-size:0.8125rem;color:#9ca3af;margin:0 0 1rem 0;text-align:center;">'
+        f'{n_empresas} empresas · {n_oportunidades} oportunidades · {n_contactos} contactos · {n_documentos} documentos'
+        f'</div>',
         unsafe_allow_html=True,
     )
 
@@ -213,13 +238,58 @@ def render_explorar_crm(db: CAVADatabase):
     with tab2:
         try:
             rows = db.conn.execute(
-                "SELECT * FROM contactos ORDER BY fecha_creacion DESC LIMIT 50"
+                """
+                SELECT c.id, c.empresa_id, c.nombre, c.cargo, e.nombre AS empresa_nombre,
+                       c.email, c.telefono, c.linkedin_url, c.es_decisor, c.notas,
+                       c.fecha_creacion
+                FROM contactos c
+                LEFT JOIN empresas e ON c.empresa_id = e.id
+                ORDER BY c.fecha_creacion DESC LIMIT 50
+                """
             ).fetchall()
             cols = [desc[0] for desc in db.conn.description]
-            for c in rows:
-                st.json(dict(zip(cols, c)))
+            contactos = [dict(zip(cols, r)) for r in rows]
+            # Excluir contactos de empresas de prueba
+            contactos = [
+                c for c in contactos
+                if not any(p in str(c.get("empresa_nombre", "")).lower()
+                           for p in ("test", "pytest", "demo", "dummy", "fixture"))
+            ]
         except Exception as e:
             st.error(f"Error cargando contactos: {e}")
+            contactos = []
+
+        if not contactos:
+            st.info("Sin contactos registrados.")
+        else:
+            st.markdown(
+                f'<div style="font-size:0.75rem;color:#6b7280;margin-bottom:8px;">{len(contactos)} contactos</div>',
+                unsafe_allow_html=True,
+            )
+            for c in contactos:
+                cid = c.get("id", "—")
+                nombre = c.get("nombre", "—")
+                cargo = c.get("cargo") or "—"
+                empresa = c.get("empresa_nombre") or "—"
+                es_decisor = bool(c.get("es_decisor"))
+                decisor_badge = (
+                    '<span style="display:inline-block;background:rgba(74,222,128,0.12);'
+                    'color:#4ade80;border:1px solid rgba(74,222,128,0.35);border-radius:999px;'
+                    'padding:1px 8px;font-size:0.7rem;font-weight:600;">Decisor</span>'
+                    if es_decisor else ""
+                )
+                st.markdown(
+                    f'<div class="crm-row" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #2a3446;background:#121826;">'
+                    f'<div style="font-weight:700;font-size:0.875rem;color:#e8eaf2;">{nombre}</div>'
+                    f'<div style="font-size:0.8125rem;color:#9ca3af;">{cargo}</div>'
+                    f'<div style="font-size:0.8125rem;color:#a5a9b8;">{empresa}</div>'
+                    f'{decisor_badge}'
+                    f'<div style="margin-left:auto;"></div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                with st.expander(f"Detalle #{cid}", expanded=False):
+                    st.json({k: v for k, v in c.items() if k != "_vp"})
 
     with tab3:
         try:
@@ -227,11 +297,89 @@ def render_explorar_crm(db: CAVADatabase):
         except Exception as e:
             st.error(f"Error cargando oportunidades: {e}")
             pipeline = []
-        for opp in pipeline:
-            with st.expander(
-                f"#{opp.get('oportunidad_id', 'N/A')} {opp.get('empresa_nombre', 'N/A')} - {opp.get('etapa', 'N/A')}"
-            ):
-                st.json(opp)
+        # Excluir oportunidades de prueba (contaminan la vista real)
+        pipeline = [
+            o for o in pipeline
+            if not any(p in str(o.get("empresa_nombre", "")).lower()
+                       for p in ("test", "pytest", "demo", "dummy", "fixture"))
+        ]
+        # Valor ponderado = valor_estimado * probabilidad / 100
+        for o in pipeline:
+            o["_vp"] = float(o.get("valor_estimado", 0) or 0) * (float(o.get("probabilidad", 0) or 0) / 100)
+        # Ordenar por valor ponderado descendente (las mejores oportunidades primero)
+        pipeline.sort(key=lambda o: o["_vp"], reverse=True)
+
+        if not pipeline:
+            st.info("Sin oportunidades registradas.")
+        else:
+            # Vocabulario de etapas igual al Kanban del Dashboard
+            _ETAPA_LABELS = {
+                "nuevo": "Nuevo",
+                "contactado": "Contactado",
+                "reunion": "Reunion",
+                "propuesta": "Propuesta",
+                "negociacion": "Negociacion",
+                "cerrado_ganado": "Cerrado ganado",
+                "cerrado_perdido": "Cerrado perdido",
+            }
+            _ETAPA_COLORS = {
+                "nuevo": ("#60a5fa", "rgba(96,165,250,0.12)", "rgba(96,165,250,0.35)"),
+                "contactado": ("#3b82f6", "rgba(59,130,246,0.12)", "rgba(59,130,246,0.35)"),
+                "reunion": ("#8b5cf6", "rgba(139,92,246,0.12)", "rgba(139,92,246,0.35)"),
+                "propuesta": ("#fbbf24", "rgba(251,191,36,0.12)", "rgba(251,191,36,0.35)"),
+                "negociacion": ("#f59e0b", "rgba(245,158,11,0.12)", "rgba(245,158,11,0.35)"),
+                "cerrado_ganado": ("#4ade80", "rgba(74,222,128,0.12)", "rgba(74,222,128,0.35)"),
+                "cerrado_perdido": ("#9ca3af", "rgba(156,163,175,0.12)", "rgba(156,163,175,0.35)"),
+            }
+
+            def _fmt_compacto(v) -> str:
+                """Formato compacto de montos: $31.4M / $850K."""
+                v = float(v)
+                av = abs(v)
+                if av >= 1e9:
+                    return f"${v/1e9:,.1f}B"
+                if av >= 1e6:
+                    return f"${v/1e6:,.1f}M"
+                if av >= 1e3:
+                    return f"${v/1e3:,.0f}K"
+                return f"${v:,.0f}"
+
+            def _badge_etapa(etapa: str) -> str:
+                label = _ETAPA_LABELS.get(etapa, etapa.replace("_", " ").title())
+                color, bg, borde = _ETAPA_COLORS.get(
+                    etapa, ("#9ca3af", "rgba(156,163,175,0.12)", "rgba(156,163,175,0.35)")
+                )
+                return (
+                    f'<span style="display:inline-block;background:{bg};color:{color};'
+                    f'border:1px solid {borde};border-radius:999px;padding:2px 10px;'
+                    f'font-size:0.75rem;font-weight:600;">{label}</span>'
+                )
+
+            filas = []
+            for opp in pipeline:
+                oid = opp.get("oportunidad_id", "N/A")
+                empresa = opp.get("empresa_nombre", "—")
+                etapa = opp.get("etapa", "nuevo")
+                vp = float(opp.get("_vp", 0))
+                prob = float(opp.get("probabilidad", 0) or 0)
+                fecha = opp.get("fecha_cierre_estimada", "—") or "—"
+                filas.append(
+                    f'<div class="crm-row" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #2a3446;background:#121826;">'
+                    f'<div style="font-weight:700;font-size:0.875rem;color:#e8eaf2;">#{oid} {empresa}</div>'
+                    f'{_badge_etapa(etapa)}'
+                    f'<div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:0.8125rem;color:#9ca3af;">'
+                    f'<span style="color:#e8eaf2;font-weight:600;">{_fmt_compacto(vp)}</span>'
+                    f'<span>{prob:.0f}%</span>'
+                    f'<span>{fecha}</span>'
+                    f'</div>'
+                    f'</div>'
+                )
+
+            st.markdown(
+                f'<div style="font-size:0.75rem;color:#6b7280;margin-bottom:8px;">{len(pipeline)} oportunidades</div>'
+                '<div style="display:flex;flex-direction:column;gap:0;">' + "".join(filas) + "</div>",
+                unsafe_allow_html=True,
+            )
 
     with tab4:
         try:
@@ -239,7 +387,34 @@ def render_explorar_crm(db: CAVADatabase):
                 "SELECT id, titulo, categoria, fecha_creacion FROM documentos_conocimiento ORDER BY fecha_creacion DESC LIMIT 20"
             ).fetchall()
             cols = [desc[0] for desc in db.conn.description]
-            for d in rows:
-                st.json(dict(zip(cols, d)))
+            documentos = [dict(zip(cols, r)) for r in rows]
         except Exception as e:
             st.error(f"Error cargando documentos: {e}")
+            documentos = []
+
+        if not documentos:
+            st.info("Sin documentos de conocimiento registrados.")
+        else:
+            st.markdown(
+                f'<div style="font-size:0.75rem;color:#6b7280;margin-bottom:8px;">{len(documentos)} documentos</div>',
+                unsafe_allow_html=True,
+            )
+            for d in documentos:
+                did = d.get("id", "—")
+                titulo = d.get("titulo", "—")
+                categoria = d.get("categoria") or "—"
+                fecha = d.get("fecha_creacion", "—") or "—"
+                if hasattr(fecha, "strftime"):
+                    fecha = fecha.strftime("%Y-%m-%d")
+                st.markdown(
+                    f'<div class="crm-row" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #2a3446;background:#121826;">'
+                    f'<div style="font-weight:700;font-size:0.875rem;color:#e8eaf2;">{titulo}</div>'
+                    f'<div style="font-size:0.8125rem;color:#9ca3af;">{categoria}</div>'
+                    f'<div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:0.8125rem;color:#a5a9b8;">'
+                    f'<span>{fecha}</span>'
+                    f'</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                with st.expander(f"Detalle #{did}", expanded=False):
+                    st.json(d)
