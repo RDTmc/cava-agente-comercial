@@ -1,0 +1,43 @@
+# Entorno virtual
+.venv/
+venv/
+env/
+
+# Variables de entorno
+.env
+.env.local
+
+# Base de datos local
+data/*.duckdb
+data/*.db
+data/lance/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Streamlit
+streamlit_app/.streamlit/
+
+# Datos sintéticos generados (opcional, pueden ser grandes)
+data/synthetic_*.csv
+data/synthetic_*.json
