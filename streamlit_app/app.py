@@ -34,12 +34,30 @@ st.set_page_config(
 
 
 def _load_css():
-    """Cargar archivo CSS del tema Vantage."""
+    """Cargar archivo CSS del tema Vantage + sobrescritura agresiva."""
     css_path = Path(__file__).parent / "styles" / "vantage.css"
     if css_path.exists():
         with open(css_path, "r", encoding="utf-8") as f:
             css = f.read()
-        st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+        st.markdown(
+            f"<style>{css}</style>"
+            "<style>"
+            "[data-testid='stSidebar'] [data-testid='stElementContainer'] {"
+            "margin-bottom: 0 !important;"
+            "padding-top: 1px !important;"
+            "padding-bottom: 1px !important;"
+            "}"
+            "[data-testid='stSidebar'] div.stVerticalBlock {"
+            "gap: 0px !important;"
+            "}"
+            "[data-testid='stSidebar'] hr {"
+            "margin-top: 2px !important;"
+            "margin-bottom: 2px !important;"
+            "border-color: rgba(255,255,255,0.04) !important;"
+            "}"
+            "</style>",
+            unsafe_allow_html=True,
+        )
     else:
         st.warning("Archivo CSS no encontrado: styles/vantage.css")
 
