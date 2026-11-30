@@ -361,16 +361,27 @@ def render_sidebar(db, agente):
     </div>
     """, unsafe_allow_html=True)
 
-    pagina = st.sidebar.radio(
-        "Navegación",
-        [
-            f"{_icon('message-circle')} Chat con Agente",
-            f"{_icon('layout-dashboard')} Dashboard Pipeline",
-            f"{_icon('activity')} Métricas Agentes",
-            f"{_icon('database')} Explorar CRM",
-        ],
-        label_visibility="collapsed"
-    )
+    # Navegación con botones (permiten HTML con íconos Lucide)
+    st.sidebar.markdown("**Navegación**")
+
+    nav_items = [
+        ("message-circle", "Chat con Agente", "Chat"),
+        ("layout-dashboard", "Dashboard Pipeline", "Dashboard"),
+        ("activity", "Métricas Agentes", "Metricas"),
+        ("database", "Explorar CRM", "CRM"),
+    ]
+
+    for icon_name, label, page_key in nav_items:
+        is_selected = st.session_state.get("pagina_activa", "Chat") == page_key
+        btn_style = "background: var(--c-accent); color: var(--c-accent-ink);" if is_selected else ""
+        if st.sidebar.button(
+            f"{_icon(icon_name, 'sm')} {label}",
+            use_container_width=True,
+            key=f"nav_{page_key}",
+            type="primary" if is_selected else "secondary"
+        ):
+            st.session_state["pagina_activa"] = page_key
+            st.rerun()
 
     st.sidebar.divider()
 
@@ -388,14 +399,7 @@ def render_sidebar(db, agente):
     st.sidebar.divider()
     st.sidebar.caption("v0.1.0 — EP1/EP2/EP3 Integrated")
 
-    # Mapear opción seleccionada a nombre limpio
-    mapa = {
-        f"{_icon('message-circle')} Chat con Agente": "Chat",
-        f"{_icon('layout-dashboard')} Dashboard Pipeline": "Dashboard",
-        f"{_icon('activity')} Métricas Agentes": "Metricas",
-        f"{_icon('database')} Explorar CRM": "CRM",
-    }
-    return mapa[pagina]
+    return st.session_state.get("pagina_activa", "Chat")
 
 
 def render_chat(agente):
@@ -621,6 +625,10 @@ def render_explorar_crm(db):
 
 def main():
     """Función principal de la app Streamlit."""
+    # Inicializar página activa si no existe
+    if "pagina_activa" not in st.session_state:
+        st.session_state["pagina_activa"] = "Chat"
+
     db, embeddings, agente = inicializar_sistema()
     pagina = render_sidebar(db, agente)
 
