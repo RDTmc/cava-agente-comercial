@@ -114,9 +114,7 @@ def _render_encabezado():
 
     # Headline comercial (urgencia + problema real)
     st.markdown(
-        '<p style="font-size:0.9rem;font-weight:500;color:#a5a9b8;margin:0 0 0.25rem 0;'
-        'padding-left:0.6rem;"'
-        'style="font-size:0.9rem;font-weight:500;color:#a5a9b8;margin:0 0 0.25rem 0;">'
+        '<p style="font-size:0.9rem;font-weight:500;color:#a5a9b8;margin:0 0 0.25rem 0;padding-left:0.6rem;">'
         'Cada lead sin respuesta inmediata hoy es una venta para tu competencia.'
         '</p>',
         unsafe_allow_html=True,
