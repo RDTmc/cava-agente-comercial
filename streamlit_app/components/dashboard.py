@@ -9,6 +9,19 @@ import streamlit as st
 from src.rag.database import CAVADatabase
 
 
+def _fmt_compacto(v) -> str:
+    """Formato compacto de montos para columnas estrechas: $31.4M / $850K."""
+    v = float(v)  # DuckDB devuelve Decimal; Decimal/float no está permitido
+    av = abs(v)
+    if av >= 1e9:
+        return f"${v/1e9:,.1f}B"
+    if av >= 1e6:
+        return f"${v/1e6:,.1f}M"
+    if av >= 1e3:
+        return f"${v/1e3:,.0f}K"
+    return f"${v:,.0f}"
+
+
 # ============================================================
 # CSS — compresión de spacing en dashboard
 # ============================================================
@@ -113,14 +126,18 @@ def _render_kanban_cards(pipeline):
             opps_etapa = [o for o in pipeline if o.get("etapa") == etapa]
 
             # ── Encabezado columna inline (sin :material/: — no se renderiza en HTML) ──
-            header = (
-                f'<div style="font-size:0.625rem;font-weight:600;color:#9ca3af;'
-                f'letter-spacing:0.05em;line-height:1;">{label}'
-                f'<span style="color:#4b5060;margin-left:4px;">{len(opps_etapa)} ops</span></div>'
-            )
+            # Un solo div raíz con flex: label + ops a la izquierda, monto a la derecha.
             total_val = sum(o.get("valor_estimado", 0) for o in opps_etapa)
-            val_str = f"${total_val:,}" if total_val else "—"
-            header += f'<div style="font-size:0.625rem;color:#9ca3af;margin-left:auto;text-align:right;">{val_str}</div>'
+            val_str = _fmt_compacto(total_val) if total_val else "—"
+            n = len(opps_etapa)
+            header = (
+                f'<div style="display:flex;align-items:baseline;justify-content:space-between;'
+                f'gap:6px;font-size:0.625rem;color:#9ca3af;line-height:1.2;">'
+                f'<span style="font-weight:600;letter-spacing:0.05em;white-space:nowrap;">'
+                f'{label}&nbsp;<span style="color:#4b5060;">· {n} ops</span></span>'
+                f'<span style="color:#9ca3af;white-space:nowrap;">{val_str}</span>'
+                f'</div>'
+            )
             st.markdown(header, unsafe_allow_html=True)
 
             st.divider()
