@@ -79,11 +79,13 @@ class CAVADatabase:
     # ============================================================
 
     def insertar_empresa(self, empresa: Dict[str, Any]) -> int:
-        """Insertar empresa, retorna ID."""
-        cols = ', '.join(empresa.keys())
-        placeholders = ', '.join(['?'] * len(empresa))
+        """Insertar empresa, retorna ID. Omite 'id' para usar sequence por defecto."""
+        # No incluir 'id' para que use DEFAULT nextval('seq_empresas')
+        datos = {k: v for k, v in empresa.items() if k != "id"}
+        cols = ', '.join(datos.keys())
+        placeholders = ', '.join(['?'] * len(datos))
         sql = f"INSERT INTO empresas ({cols}) VALUES ({placeholders}) RETURNING id"
-        return self.conn.execute(sql, list(empresa.values())).fetchone()[0]
+        return self.conn.execute(sql, list(datos.values())).fetchone()[0]
 
     def obtener_empresa(self, empresa_id: int) -> Optional[Dict]:
         row = self.conn.execute(
@@ -272,7 +274,8 @@ class CAVADatabase:
 
     def obtener_estadisticas_agente(self, agente: str, dias: int = 7) -> Dict:
         """Estadísticas de uso de un agente (para observabilidad)."""
-        sql = """
+        # DuckDB no soporta INTERVAL parameterizado, usar f-string para días
+        sql = f"""
         SELECT
             COUNT(*) as total_ejecuciones,
             AVG(latencia_ms) as latencia_promedio_ms,
@@ -282,9 +285,9 @@ class CAVADatabase:
             AVG(tokens_entrada + tokens_salida) as tokens_promedio_por_ejecucion
         FROM memoria_episodica
         WHERE agente = ?
-          AND fecha_ejecucion >= CURRENT_TIMESTAMP - INTERVAL ? DAY
+          AND fecha_ejecucion >= CURRENT_TIMESTAMP - INTERVAL '{dias}' DAY
         """
-        row = self.conn.execute(sql, [agente, dias]).fetchone()
+        row = self.conn.execute(sql, [agente]).fetchone()
         if row and row[0]:
             return {
                 "total_ejecuciones": row[0],

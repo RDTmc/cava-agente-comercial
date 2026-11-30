@@ -8,9 +8,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 import json
 import uuid
+from datetime import datetime
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, SystemMessage
 from langchain_openai import ChatOpenAI
+from langchain_core.language_models import BaseChatModel
 import os
 from dotenv import load_dotenv
 
@@ -25,6 +27,62 @@ from src.tools import (
 )
 
 load_dotenv()
+
+
+def _json_serializable(obj):
+    """Convertir objeto a JSON serializable (maneja datetime, date, Decimal, etc.)."""
+    from decimal import Decimal
+    from datetime import date
+    if isinstance(obj, datetime):
+        return obj.isoformat()
+    if isinstance(obj, date):
+        return obj.isoformat()
+    if isinstance(obj, Decimal):
+        return float(obj)
+    if isinstance(obj, dict):
+        return {k: _json_serializable(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_json_serializable(v) for v in obj]
+    if hasattr(obj, '__dict__'):
+        return _json_serializable(obj.__dict__)
+    return obj
+
+
+class MockLLM(BaseChatModel):
+    """LLM mock para testing sin API key."""
+    
+    def __init__(self, role: str = "mock"):
+        super().__init__()
+        self._role = role
+    
+    @property
+    def _llm_type(self) -> str:
+        return "mock"
+    
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        from langchain_core.outputs import ChatGeneration, ChatResult
+        from langchain_core.messages import AIMessage
+        
+        # Respuesta simulada según el rol
+        if self._role == "orquestador":
+            content = "[MOCK ORQUESTADOR] Entendido. Analizando solicitud y decidiendo siguiente paso."
+        elif self._role == "investigador":
+            content = '[MOCK INVESTIGADOR] {"empresa": "Test", "industria": "Test", "productos": [], "competidores": [], "problemas_detectados": [], "oportunidades": [], "fuentes": [], "recomendacion_contacto": "Contactar decisor"}'
+        elif self._role == "director_comercial":
+            content = "[MOCK DIRECTOR] Revisando pipeline. Priorizando oportunidades. Acciones: seguimiento automático (Green), proponer reunion (Yellow)."
+        elif self._role == "redactor":
+            content = "[MOCK REDACTOR] Propuesta generada desde plantilla con variables personalizadas."
+        else:
+            content = f"[MOCK {self._role.upper()}] Respuesta simulada para testing."
+        
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=content))])
+    
+    async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        return self._generate(messages, stop, run_manager, **kwargs)
+    
+    @property
+    def model_name(self) -> str:
+        return f"mock-{self._role}"
 
 
 @dataclass
@@ -64,20 +122,33 @@ class CAVAAgent:
     Usa LangGraph para gestión de estado y planificación adaptativa.
     """
 
-    def __init__(self, db: CAVADatabase = None):
+    def __init__(self, db: CAVADatabase = None, test_mode: bool = False):
         self.db = db or get_db()
         self.embeddings = get_embeddings()
         self.planner = Planner(self.db, self.embeddings)
         self.memoria_corta = ShortTermMemory()
         self.memoria_larga = LongTermMemory(self.db, self.embeddings)
+        self.test_mode = test_mode
 
-        # Configurar LLMs por rol (OpenRouter compatible OpenAI)
-        self.llms = {
-            "orquestador": self._crear_llm("MODEL_ORQUESTADOR", "nvidia/nemotron-3-ultra-550b-a55b:free"),
-            "investigador": self._crear_llm("MODEL_INVESTIGADOR", "z-ai/glm-5.3-flash"),
-            "redactor": self._crear_llm("MODEL_RAG", "qwen/qwen3.7-flash"),
-            "ligero": self._crear_llm("MODEL_LIGERO", "nvidia/nemotron-3.5-lightning:free"),
-        }
+        # Configurar LLMs por rol
+        if test_mode:
+            # Mock LLMs para testing sin API key
+            self.llms = {
+                "orquestador": MockLLM("orquestador"),
+                "investigador": MockLLM("investigador"),
+                "director_comercial": MockLLM("director_comercial"),
+                "redactor": MockLLM("redactor"),
+                "ligero": MockLLM("ligero"),
+            }
+        else:
+            # LLMs reales via OpenRouter
+            self.llms = {
+                "orquestador": self._crear_llm("MODEL_ORQUESTADOR", "nvidia/nemotron-3-ultra-550b-a55b:free"),
+                "investigador": self._crear_llm("MODEL_INVESTIGADOR", "z-ai/glm-5.3-flash"),
+                "director_comercial": self._crear_llm("MODEL_ORQUESTADOR", "nvidia/nemotron-3-ultra-550b-a55b:free"),
+                "redactor": self._crear_llm("MODEL_RAG", "qwen/qwen3.7-flash"),
+                "ligero": self._crear_llm("MODEL_LIGERO", "nvidia/nemotron-3.5-lightning:free"),
+            }
 
         # Construir grafo
         self.grafo = self._construir_grafo()
@@ -98,56 +169,136 @@ class CAVAAgent:
         )
 
     def _construir_grafo(self) -> StateGraph:
-        """Construir grafo de estados LangGraph."""
+        """Construir grafo simple: contexto -> planificar -> ejecutar_plan -> guardar."""
         workflow = StateGraph(AgentState)
 
-        # Nodos principales
-        workflow.add_node("orquestador", self._nodo_orquestador)
-        workflow.add_node("investigador", self._nodo_investigador)
-        workflow.add_node("director_comercial", self._nodo_director_comercial)
-        workflow.add_node("redactor", self._nodo_redactor)
-        workflow.add_node("ejecutar_herramientas", self._nodo_ejecutar_herramientas)
         workflow.add_node("recuperar_contexto", self._nodo_recuperar_contexto)
+        workflow.add_node("planificar", self._nodo_planificar)
+        workflow.add_node("ejecutar_plan", self._nodo_ejecutar_plan_completo)
         workflow.add_node("guardar_memoria", self._nodo_guardar_memoria)
 
-        # Punto de entrada
         workflow.set_entry_point("recuperar_contexto")
-
-        # Flujo principal
-        workflow.add_edge("recuperar_contexto", "orquestador")
-
-        # Orquestador decide siguiente paso
-        workflow.add_conditional_edges(
-            "orquestador",
-            self._decidir_siguiente_paso,
-            {
-                "investigador": "investigador",
-                "director_comercial": "director_comercial",
-                "redactor": "redactor",
-                "ejecutar_herramientas": "ejecutar_herramientas",
-                "guardar_memoria": "guardar_memoria",
-                "fin": END
-            }
-        )
-
-        # Sub-agentes vuelven al orquestador
-        workflow.add_edge("investigador", "orquestador")
-        workflow.add_edge("director_comercial", "orquestador")
-        workflow.add_edge("redactor", "orquestador")
-        workflow.add_edge("ejecutar_herramientas", "orquestador")
+        workflow.add_edge("recuperar_contexto", "planificar")
+        workflow.add_edge("planificar", "ejecutar_plan")
+        workflow.add_edge("ejecutar_plan", "guardar_memoria")
         workflow.add_edge("guardar_memoria", END)
 
         return workflow.compile()
 
+    def _nodo_planificar(self, state: AgentState) -> AgentState:
+        """Nodo único: crear plan basado en mensaje + contexto."""
+        state.agente_activo = "orquestador"
+        
+        # Si ya hay plan (raro), no recrear
+        if state.plan_actual:
+            return state
+        
+        # Detectar intención simple desde mensaje
+        msg = state.mensaje_usuario.lower()
+        lead_id = state.lead_id
+        oportunidad_id = state.oportunidad_id
+        
+        if "investig" in msg or "buscar" in msg or "analiz" in msg:
+            if lead_id:
+                state.plan_actual = self.planner.crear_plan_investigacion_lead(lead_id).pasos
+            elif oportunidad_id:
+                state.plan_actual = self.planner.crear_plan_investigacion_lead(oportunidad_id).pasos
+        elif "propuesta" in msg or "redact" in msg or "email" in msg:
+            if oportunidad_id:
+                state.plan_actual = self.planner.crear_plan_propuesta_comercial(oportunidad_id).pasos
+        elif "pipeline" in msg or "oportunidad" in msg or "etapa" in msg:
+            state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
+        elif "reactiv" in msg or "frio" in msg:
+            state.plan_actual = self.planner.crear_plan_reactivacion_leads_frios().pasos
+        else:
+            # Default: director comercial decide
+            state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
+        
+        state.paso_actual_idx = 0
+        return state
+
+    def _nodo_ejecutar_plan_completo(self, state: AgentState) -> AgentState:
+        """Ejecutar todos los pasos del plan secuencialmente en un solo nodo."""
+        if not state.plan_actual:
+            state.tarea_completada = True
+            return state
+        
+        tools_map = {
+            "consultar_lead": consultar_lead,
+            "actualizar_crm": actualizar_crm,
+            "generar_propuesta": generar_propuesta,
+            "validar_politica": validar_politica,
+            "notificar_cliente": notificar_cliente,
+            "buscar_casos": buscar_casos,
+        }
+        
+        for i, paso in enumerate(state.plan_actual):
+            state.paso_actual_idx = i
+            state.agente_activo = paso.agente or "orquestador"
+            
+            try:
+                if paso.herramienta and paso.herramienta in tools_map:
+                    resultado = tools_map[paso.herramienta](self.db, **paso.argumentos)
+                    state.resultados_tools[paso.herramienta] = resultado
+                    paso.resultado = resultado
+                    paso.completado = True
+                elif paso.agente == "investigador":
+                    # Ejecutar lógica investigador (usar tools internamente)
+                    resultado = self._ejecutar_investigacion(state)
+                    state.resultados_tools["investigacion"] = resultado
+                    paso.completado = True
+                elif paso.agente == "director_comercial":
+                    resultado = self._ejecutar_director_comercial(state)
+                    state.resultados_tools["director_comercial"] = resultado
+                    paso.completado = True
+                elif paso.agente == "redactor":
+                    resultado = self._ejecutar_redaccion(paso.argumentos, state)
+                    state.resultados_tools["redaccion"] = resultado
+                    paso.completado = True
+                else:
+                    paso.completado = True
+            except Exception as e:
+                state.error = f"Error en paso {i} ({paso.descripcion}): {str(e)}"
+                paso.error = str(e)
+                break
+        
+        state.tarea_completada = True
+        return state
+
+    def _ejecutar_investigacion(self, state: AgentState) -> Dict:
+        """Lógica simplificada de investigación usando tools."""
+        # Usar tools directamente
+        lead_id = state.lead_id or state.oportunidad_id
+        if lead_id:
+            lead_info = consultar_lead(self.db, lead_id=lead_id)
+            casos = buscar_casos(self.db, lead_id=lead_id, limite=3)
+            return {"lead": lead_info, "casos_similares": casos}
+        return {"estado": "sin_lead_id"}
+
+    def _ejecutar_director_comercial(self, state: AgentState) -> Dict:
+        """Lógica simplificada de director comercial."""
+        pipeline = self.db.obtener_pipeline()
+        return {"pipeline_revisado": len(pipeline), "acciones_sugeridas": ["seguimiento", "propuesta"]}
+
+    def _ejecutar_redaccion(self, tarea: Dict, state: AgentState) -> Dict:
+        """Lógica simplificada de redacción."""
+        opp_id = tarea.get("oportunidad_id") or state.oportunidad_id
+        if opp_id:
+            resultado = generar_propuesta(self.db, opp_id)
+            return resultado
+        return {"estado": "sin_oportunidad_id"}
+
     def _decidir_siguiente_paso(self, state: AgentState) -> str:
         """Lógica de decisión del orquestador (Green/Yellow/Red)."""
+        # Si ya completada, terminar
         if state.tarea_completada:
             return "fin"
 
+        # Si requiere aprobación humana, guardar y terminar
         if state.requiere_aprobacion_humano:
             return "guardar_memoria"
 
-        # Si hay plan activo, ejecutar siguiente paso
+        # Si hay plan activo y quedan pasos, ejecutar siguiente
         if state.plan_actual and state.paso_actual_idx < len(state.plan_actual):
             paso = state.plan_actual[state.paso_actual_idx]
             if paso.herramienta:
@@ -159,10 +310,17 @@ class CAVAAgent:
             elif paso.agente == "redactor":
                 return "redactor"
 
-        # Si no hay plan, crear uno nuevo
-        if not state.plan_actual:
-            return "director_comercial"  # El director planifica
+        # Si hay plan pero se completó todos los pasos
+        if state.plan_actual and state.paso_actual_idx >= len(state.plan_actual):
+            state.tarea_completada = True
+            return "fin"
 
+        # Si no hay plan, crear uno basado en la intención (solo primera vez)
+        if not state.plan_actual and not state.get("plan_creado", False):
+            state["plan_creado"] = True
+            return "director_comercial"  # El director crea el plan
+
+        # Por defecto, guardar memoria y terminar
         return "guardar_memoria"
 
     # ============================================================
@@ -229,11 +387,30 @@ class CAVAAgent:
         state.historial_mensajes.append(AIMessage(content=respuesta.content))
         state.mensaje_usuario = ""  # Consumido
 
-        # El orquestador puede generar un plan estructurado
-        # (simplificado: parsear respuesta para detectar intención)
-        self._parsear_intencion_orquestador(respuesta.content, state)
+        # Detectar intención y crear plan si no existe
+        if not state.plan_actual:
+            self._crear_plan_desde_intencion(respuesta.content, state)
 
         return state
+
+    def _crear_plan_desde_intencion(self, respuesta: str, state: AgentState):
+        """Crear plan usando el planner basado en intención detectada."""
+        resp_lower = respuesta.lower()
+        lead_id = state.lead_id
+        oportunidad_id = state.oportunidad_id
+
+        if "investig" in resp_lower or "buscar" in resp_lower or "analiz" in resp_lower:
+            if lead_id:
+                state.plan_actual = self.planner.crear_plan_investigacion_lead(lead_id).pasos
+            elif oportunidad_id:
+                state.plan_actual = self.planner.crear_plan_investigacion_lead(oportunidad_id).pasos
+        elif "propuesta" in resp_lower or "redact" in resp_lower or "email" in resp_lower:
+            if oportunidad_id:
+                state.plan_actual = self.planner.crear_plan_propuesta_comercial(oportunidad_id).pasos
+        elif "pipeline" in resp_lower or "oportunidad" in resp_lower or "etapa" in resp_lower:
+            state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
+        elif "reactiv" in resp_lower or "frio" in resp_lower:
+            state.plan_actual = self.planner.crear_plan_reactivacion_leads_frios().pasos
 
     def _nodo_investigador(self, state: AgentState) -> AgentState:
         """Agente Investigador: investiga empresas, mercado, competencia."""
@@ -400,12 +577,16 @@ HERRAMIENTAS:
 
     def _nodo_guardar_memoria(self, state: AgentState) -> AgentState:
         """Guardar interacción en memoria episódica y actualizar memoria semántica."""
+        # Serializar resultados para JSON
+        entrada_serializable = _json_serializable({"mensaje": state.mensaje_usuario, "lead_id": state.lead_id})
+        salida_serializable = _json_serializable({"resultado": state.resultados_tools, "completada": state.tarea_completada})
+        
         # Registrar en memoria episódica
         self.db.registrar_memoria_episodica(
             agente=state.agente_activo,
             tarea=state.mensaje_usuario or "procesamiento_interno",
-            entrada={"mensaje": state.mensaje_usuario, "lead_id": state.lead_id},
-            salida={"resultado": state.resultados_tools, "completada": state.tarea_completada},
+            entrada=entrada_serializable,
+            salida=salida_serializable,
             herramientas_usadas=list(state.resultados_tools.keys()),
             tokens_entrada=0,  # TODO: calcular real
             tokens_salida=0,
@@ -482,8 +663,8 @@ REGLAS:
             latencia_inicio=datetime.now()
         )
 
-        # Ejecutar grafo
-        resultado = self.grafo.invoke(estado_inicial)
+        # Ejecutar grafo con límite de recursión
+        resultado = self.grafo.invoke(estado_inicial, config={"recursion_limit": 50})
 
         # Extraer última respuesta del asistente
         ultima_respuesta = ""

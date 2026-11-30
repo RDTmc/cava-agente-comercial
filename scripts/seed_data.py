@@ -344,11 +344,9 @@ def main():
     for i, doc in enumerate(all_docs, 1):
         # Generar embedding real
         embedding = emb.codificar_uno(doc["contenido"])
-        # Pad o truncar a 1536 (dimensión objetivo para compatibilidad pgvector)
-        if len(embedding) < 1536:
-            embedding = embedding + [0.0] * (1536 - len(embedding))
-        elif len(embedding) > 1536:
-            embedding = embedding[:1536]
+        # Usar dimensión nativa del modelo (384) - compatible con pgvector (vector(384))
+        # No padding necesario
+        pass
 
         db.insertar_documento_conocimiento(
             titulo=doc["titulo"],
@@ -371,10 +369,7 @@ def main():
     ]
     for i, (tipo, nombre, hecho, conf, fuente) in enumerate(hechos, 1):
         emb_hecho = emb.codificar_uno(hecho)
-        if len(emb_hecho) < 1536:
-            emb_hecho = emb_hecho + [0.0] * (1536 - len(emb_hecho))
-        elif len(emb_hecho) > 1536:
-            emb_hecho = emb_hecho[:1536]
+        # Dimensión nativa 384, sin padding
 
         db.conn.execute("""
             INSERT INTO memoria_semantica (id, entidad_tipo, entidad_nombre, hecho, confianza, fuente, embedding)

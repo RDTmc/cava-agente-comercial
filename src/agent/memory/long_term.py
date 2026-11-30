@@ -34,6 +34,13 @@ class LongTermMemory:
         self.db = db
         self.embeddings = embeddings
 
+    def _row_to_dict(self, row) -> Dict:
+        """Convertir fila DuckDB a dict."""
+        if row is None:
+            return None
+        cols = [desc[0] for desc in self.db.conn.description]
+        return dict(zip(cols, row))
+
     # ============================================================
     # MEMORIA SEMÁNTICA (Hechos del dominio)
     # ============================================================
@@ -66,7 +73,7 @@ class LongTermMemory:
 
     def buscar_hechos_por_entidad(self, entidad_tipo: str, entidad_nombre: str) -> List[Dict]:
         """Buscar hechos exactos por entidad."""
-        return [dict(r) for r in self.db.conn.execute("""
+        return [self._row_to_dict(r) for r in self.db.conn.execute("""
             SELECT * FROM memoria_semantica
             WHERE entidad_tipo = ? AND entidad_nombre = ?
             ORDER BY confianza DESC
@@ -171,11 +178,11 @@ class LongTermMemory:
         sql += " ORDER BY fecha_ejecucion DESC LIMIT ?"
         params.append(limite)
 
-        return [dict(r) for r in self.db.conn.execute(sql, params).fetchall()]
+        return [self._row_to_dict(r) for r in self.db.conn.execute(sql, params).fetchall()]
 
     def analizar_patrones_fallo(self, agente: str, dias: int = 30) -> Dict:
         """Analizar patrones de fallo en ejecuciones recientes."""
-        sql = """
+        sql = f"""
             SELECT
                 error_mensaje,
                 COUNT(*) as frecuencia,
@@ -184,11 +191,11 @@ class LongTermMemory:
             FROM memoria_episodica
             WHERE agente = ?
               AND exito = FALSE
-              AND fecha_ejecucion >= CURRENT_TIMESTAMP - INTERVAL ? DAY
+              AND fecha_ejecucion >= CURRENT_TIMESTAMP - INTERVAL '{dias}' DAY
             GROUP BY error_mensaje
             ORDER BY frecuencia DESC
         """
-        return [dict(r) for r in self.db.conn.execute(sql, [agente, dias]).fetchall()]
+        return [self._row_to_dict(r) for r in self.db.conn.execute(sql, [agente]).fetchall()]
 
     def obtener_estadisticas_uso(self, agente: str, dias: int = 7) -> Dict:
         """Estadísticas de uso para observabilidad."""
@@ -203,16 +210,16 @@ class LongTermMemory:
         Convertir patrones exitosos de memoria episódica a hechos semánticos.
         Ej: "El investigador encontró que empresas packaging valoran sostenibilidad" → hecho semántico.
         """
-        sql = """
+        sql = f"""
             SELECT tarea, salida, herramientas_usadas
             FROM memoria_episodica
             WHERE agente = ?
               AND exito = TRUE
-              AND fecha_ejecucion >= CURRENT_TIMESTAMP - INTERVAL ? DAY
+              AND fecha_ejecucion >= CURRENT_TIMESTAMP - INTERVAL '{dias}' DAY
             ORDER BY fecha_ejecucion DESC
             LIMIT 100
         """
-        ejecuciones = self.db.conn.execute(sql, [agente, dias]).fetchall()
+        ejecuciones = self.db.conn.execute(sql, [agente]).fetchall()
 
         hechos_guardados = 0
         for ejec in ejecuciones:

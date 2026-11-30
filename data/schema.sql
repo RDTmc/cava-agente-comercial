@@ -124,7 +124,7 @@ CREATE TABLE IF NOT EXISTS documentos_conocimiento (
     categoria VARCHAR,  -- 'caso_estudio', 'sop_comercial', 'investigacion_mercado', 'plantilla', 'faq', 'politica'
     contenido TEXT NOT NULL,
     metadata JSON,      -- fuente, autor, tags, fecha_original, etc.
-    embedding FLOAT[1536],  -- Dimensión según modelo de embeddings (ej. 1536 para text-embedding-3-small)
+    embedding FLOAT[384],  -- Dimensión SBERT paraphrase-multilingual-MiniLM-L12-v2
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -164,7 +164,7 @@ CREATE TABLE IF NOT EXISTS memoria_semantica (
     hecho TEXT NOT NULL,            -- en lenguaje natural: "Empresa X usa packaging sostenible"
     confianza DECIMAL(3,2) DEFAULT 1.0,  -- 0.0 - 1.0
     fuente VARCHAR,                 -- 'investigacion', 'cliente', 'publico', 'inferido'
-    embedding FLOAT[1536],
+    embedding FLOAT[384],
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     fecha_actualizacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

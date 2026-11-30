@@ -58,12 +58,12 @@ def consultar_lead(
         return {"error": f"Empresa #{eid} no encontrada"}
 
     # Obtener contactos
-    contactos = [dict(r) for r in db.conn.execute("""
+    contactos = [db._row_to_dict(r) for r in db.conn.execute("""
         SELECT * FROM contactos WHERE empresa_id = ? ORDER BY es_decisor DESC
     """, [eid]).fetchall()]
 
     # Obtener oportunidades
-    oportunidades = [dict(r) for r in db.conn.execute("""
+    oportunidades = [db._row_to_dict(r) for r in db.conn.execute("""
         SELECT * FROM oportunidades WHERE empresa_id = ? ORDER BY fecha_creacion DESC
     """, [eid]).fetchall()]
 
