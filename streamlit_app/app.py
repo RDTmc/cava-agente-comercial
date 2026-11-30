@@ -20,7 +20,7 @@ from src.rag.database import init_db
 from src.rag.embeddings import get_embeddings
 
 # Importar componentes
-from streamlit_app.components.sidebar import render_sidebar_branding, render_sidebar_stats
+from streamlit_app.components.sidebar import render_sidebar_stats
 from streamlit_app.components.chat import render_chat
 from streamlit_app.components.dashboard import render_dashboard_pipeline
 from streamlit_app.components.metrics import render_metricas_agentes
@@ -65,9 +65,6 @@ def main():
         st.error(f"Error inicializando el sistema: {e}")
         st.stop()
 
-    # Logo del sidebar (aparece arriba de la navegacion nativa)
-    render_sidebar_branding(db)
-
     # Navegacion NATIVA de Streamlit (st.navigation + st.Page):
     # iconos Material, item activo resaltado, hover — sin CSS ni botones manuales
     paginas = [
@@ -88,7 +85,8 @@ def main():
     except Exception as e:
         st.error(f"Error renderizando la página: {e}")
 
-    # Stats debajo de la navegacion
+    # Branding + stats DESPUES de pg.run() — el nav se inyecta al tope del
+    # sidebar y los elementos mezclados alrededor colapsan (height 0)
     render_sidebar_stats(db)
 
 
