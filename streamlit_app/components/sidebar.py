@@ -1,8 +1,7 @@
 """
 Sidebar estilo Linear.app
-Lista vertical minimalista, hover sutil, estado activo pill-silhouette.
-Sin checkboxes, sin bordes gruesos, sin contenedores visibles.
-Tokens: bg-dark #0d0f14 · #131620 · texto-gris #9ca3af · activo #2a2e3a
+Lista vertical minimalista con iconos Material Symbols.
+Espaciado compacto entre items, hover sutil, pill activo.
 """
 
 import streamlit as st
@@ -17,7 +16,7 @@ def _inject_css():
     st.sidebar.markdown(
         """
         <style>
-        /* ===== Botones de navegacion ===== */
+        /* ===== Botones de navegacion compactos ===== */
 
         [data-testid="stSidebar"] .stButton > button {
             width: 100% !important;
@@ -26,13 +25,14 @@ def _inject_css():
             color: #9ca3af !important;
             font-size: 0.8125rem !important;
             font-weight: 400 !important;
-            padding: 8px 12px !important;
-            margin: 1px 0 !important;
+            padding: 6px 12px !important;
+            margin: 0 0 1px 0 !important;           /* compacto */
             text-align: left !important;
-            border-radius: 8px !important;
+            border-radius: 6px !important;
             min-height: auto !important;
-            letter-spacing: 0.01em !important;
+            letter-spacing: 0 !important;
             transition: all 0.15s ease !important;
+            white-space: nowrap !important;
         }
 
         /* Hover: fondo ligeramente mas claro, texto blanco */
@@ -41,7 +41,7 @@ def _inject_css():
             color: #ffffff !important;
         }
 
-        /* Activo: pill highlight suave + negrita + color blanco */
+        /* Activo: pill highlight suave + negrita */
         [data-testid="stSidebar"] .stButton > button[aria-pressed="true"] {
             background-color: rgba(255, 255, 255, 0.08) !important;
             color: #ffffff !important;
@@ -57,7 +57,7 @@ def _inject_css():
         /* Separadores sutiles */
         [data-testid="stSidebar"] hr {
             border-top: 1px solid rgba(255, 255, 255, 0.04) !important;
-            margin: 12px 0 !important;
+            margin: 10px 0 !important;
         }
         </style>
         """,
@@ -65,11 +65,12 @@ def _inject_css():
     )
 
 
+# Navegacion con iconos representativos (Material Symbols nativos)
 _NAV = [
-    {"label": "Chat",         "key": "Chat"},
-    {"label": "Dashboard",    "key": "Dashboard"},
-    {"label": "Métricas",     "key": "Metricas"},
-    {"label": "CRM",          "key": "CRM"},
+    {"label": ":material/chat: Chat",      "key": "Chat"},
+    {"label": ":material/dashboard: Dashboard", "key": "Dashboard"},
+    {"label": ":material/insights: Metrics", "key": "Metricas"},
+    {"label": ":material/database: CRM",   "key": "CRM"},
 ]
 
 
@@ -88,21 +89,19 @@ def render_sidebar(db: CAVADatabase) -> str:
 
     # ── Logo / Titulo ──────────────────────────────────────
     st.sidebar.markdown(
-        '<div style="display:flex;align-items:center;justify-content:space-between;'
-        'margin:0 0 4px 0;">'
-        '<span style="font-size:0.9375rem;font-weight:700;color:#fff;'
-        'letter-spacing:-0.02em;line-height:1.2;">CAVA</span>'
-        '</div>',
+        '<div style="font-size:0.9375rem;font-weight:700;color:#fff;'
+        'letter-spacing:-0.02em;line-height:1.2;margin-bottom:2px;">'
+        "CAVA</div>",
         unsafe_allow_html=True,
     )
     st.sidebar.markdown(
         '<div style="font-size:0.625rem;font-weight:500;color:#4b5060;'
-        'letter-spacing:0.1em;text-transform:uppercase;margin:0 0 12px 0;">'
+        'letter-spacing:0.1em;text-transform:uppercase;margin:0 0 10px 0;">'
         "Agente Comercial</div>",
         unsafe_allow_html=True,
     )
 
-    # Navegacion
+    # Navegacion con iconos + espaciado compacto
     for item in _NAV:
         activado = pagina_actual == item["key"]
         btn_type = "primary" if activado else "secondary"
