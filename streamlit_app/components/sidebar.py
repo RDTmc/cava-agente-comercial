@@ -25,8 +25,8 @@ def _inject_css():
             color: #9ca3af !important;
             font-size: 0.8125rem !important;
             font-weight: 400 !important;
-            padding: 6px 12px !important;
-            margin: 0 0 1px 0 !important;           /* compacto */
+            padding: 4px 12px !important;
+            margin: 0 0 0.5px 0 !important;           /* ultra compacto */
             text-align: left !important;
             border-radius: 6px !important;
             min-height: auto !important;
