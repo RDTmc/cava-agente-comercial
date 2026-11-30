@@ -49,6 +49,30 @@
   border-right: 1px solid #2a3446 !important;
 }
 
+/* Compresion: eliminar gap entre bloques del sidebar (el "aire" entre Chat/Dashboard/Metrics/CRM) */
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+  gap: 0.15rem !important;
+}
+
+/* Botones de navegacion compactos */
+[data-testid="stSidebar"] .stButton > button {
+  padding: 5px 12px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+}
+
+/* Element containers sin margen extra */
+[data-testid="stSidebar"] [data-testid="stElementContainer"] {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Dividers finos */
+[data-testid="stSidebar"] hr {
+  margin: 4px 0 !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
 [data-testid="stSidebar"] .stMarkdown h1,
 [data-testid="stSidebar"] .stMarkdown h2,
 [data-testid="stSidebar"] .stMarkdown h3,
