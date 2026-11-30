@@ -290,8 +290,9 @@ header[data-testid="stHeader"] {
   background: transparent !important;
   height: 0.5rem;
 }
-/* Asegurar que el sidebar siempre sea visible y su control tambien */
-[data-testid="stSidebar"] { display: block !important; }
+/* Asegurar que el control de expandir/colapsar del sidebar siempre sea visible.
+   OJO: NO forzar display en [data-testid="stSidebar"] — Streamlit usa flexbox
+   internamente y forzar block apila los elementos unos sobre otros. */
 [data-testid="stSidebarCollapsedControl"] {
   visibility: visible !important;
   display: flex !important;
