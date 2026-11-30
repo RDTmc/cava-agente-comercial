@@ -297,7 +297,11 @@ def render_dashboard_pipeline(db: CAVADatabase):
                 "SELECT COUNT(*), COALESCE(SUM(valor_estimado), 0) FROM oportunidades WHERE etapa = 'cerrado_ganado'"
             ).fetchone()
             gv = ganadas[1] if ganadas and ganadas[1] else 0
-            st.metric("Ganadas", f"{ganadas[0]} (${gv:,.0f})" if ganadas[0] else "0")
+            if ganadas[0]:
+                # Monto en delta (linea secundaria) para que no trunque el valor principal
+                st.metric("Ganadas", str(ganadas[0]), delta=f"${gv/1e6:,.1f}M cerrado", delta_color="off")
+            else:
+                st.metric("Ganadas", "0")
         except Exception:
             st.metric("Ganadas", "—")
 
