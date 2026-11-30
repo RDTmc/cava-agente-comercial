@@ -7,9 +7,14 @@ Tipografía del sistema con pila Geologica fallback.
 
 import streamlit as st
 import sys
+import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+
+# Cargar variables de entorno desde .env automáticamente
+load_dotenv()
 
 from src.agent.core import CAVAAgent
 from src.rag.database import init_db, get_db
