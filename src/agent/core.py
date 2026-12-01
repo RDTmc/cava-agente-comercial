@@ -7,6 +7,7 @@ from typing import Dict, Any, List, Optional, Literal
 from dataclasses import dataclass, field
 from datetime import datetime
 import json
+import time
 import uuid
 from datetime import datetime
 from langgraph.graph import StateGraph, END
@@ -15,6 +16,22 @@ from langchain_openai import ChatOpenAI
 from langchain_core.language_models import BaseChatModel
 import os
 from dotenv import load_dotenv
+
+from config.settings import (
+    CAVA_TEST_MODE,
+    OPENROUTER_API_KEY,
+    OPENROUTER_BASE_URL,
+    MODEL_ORQUESTADOR,
+    MODEL_INVESTIGADOR,
+    MODEL_DIRECTOR,
+    MODEL_REDACTOR,
+    MODEL_LIGERO,
+    LLM_TIMEOUT,
+    LLM_MAX_RETRIES,
+    LLM_TEMPERATURE,
+    LLM_MAX_TOKENS,
+    is_llm_real_enabled,
+)
 
 from src.rag.database import get_db, CAVADatabase
 from src.rag.embeddings import get_embeddings
@@ -114,6 +131,9 @@ class AgentState:
     # Metadatos de ejecución
     tokens_usados: int = 0
     latencia_inicio: Optional[datetime] = None
+    tokens_entrada_ultimo: int = 0
+    tokens_salida_ultimo: int = 0
+    latencia_ultimo_ms: int = 0
 
 
 class CAVAAgent:
@@ -128,14 +148,14 @@ class CAVAAgent:
         self.planner = Planner(self.db, self.embeddings)
         self.memoria_corta = ShortTermMemory()
         self.memoria_larga = LongTermMemory(self.db, self.embeddings)
-        # Determinar test_mode: parametro > variable de entorno > True por defecto
+        # Determinar test_mode: parametro > variable de entorno > False por defecto
         if test_mode is None:
-            test_mode = os.getenv("CAVA_TEST_MODE", "true").lower() == "true"
+            test_mode = CAVA_TEST_MODE
         self.test_mode = test_mode
 
         # Configurar LLMs por rol
-        if test_mode:
-            # Mock LLMs para testing sin API key
+        if test_mode or not is_llm_real_enabled():
+            # Mock LLMs para testing sin API key (fallback si no hay API key real)
             self.llms = {
                 "orquestador": MockLLM("orquestador"),
                 "investigador": MockLLM("investigador"),
@@ -146,30 +166,70 @@ class CAVAAgent:
         else:
             # LLMs reales via OpenRouter
             self.llms = {
-                "orquestador": self._crear_llm("MODEL_ORQUESTADOR", "nvidia/nemotron-3-ultra-550b-a55b:free"),
-                "investigador": self._crear_llm("MODEL_INVESTIGADOR", "z-ai/glm-5.3-flash"),
-                "director_comercial": self._crear_llm("MODEL_ORQUESTADOR", "nvidia/nemotron-3-ultra-550b-a55b:free"),
-                "redactor": self._crear_llm("MODEL_RAG", "qwen/qwen3.7-flash"),
-                "ligero": self._crear_llm("MODEL_LIGERO", "nvidia/nemotron-3.5-lightning:free"),
+                "orquestador": self._crear_llm("orquestador"),
+                "investigador": self._crear_llm("investigador"),
+                "director_comercial": self._crear_llm("director_comercial"),
+                "redactor": self._crear_llm("redactor"),
+                "ligero": self._crear_llm("ligero"),
             }
 
         # Construir grafo
         self.grafo = self._construir_grafo()
 
-    def _crear_llm(self, env_var: str, default: str) -> ChatOpenAI:
+    def _crear_llm(self, rol: str) -> ChatOpenAI:
         """Crear instancia LLM configurada para OpenRouter."""
-        api_key = os.getenv("OPENROUTER_API_KEY")
-        base_url = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
-        model = os.getenv(env_var, default)
+        model_map = {
+            "orquestador": MODEL_ORQUESTADOR,
+            "investigador": MODEL_INVESTIGADOR,
+            "director_comercial": MODEL_DIRECTOR,
+            "redactor": MODEL_REDACTOR,
+            "ligero": MODEL_LIGERO,
+        }
+        model = model_map.get(rol, MODEL_LIGERO)
 
         return ChatOpenAI(
             model=model,
-            api_key=api_key,
-            base_url=base_url,
-            temperature=0.1,
-            max_tokens=4000,
-            timeout=60,
+            api_key=OPENROUTER_API_KEY,
+            base_url=OPENROUTER_BASE_URL,
+            temperature=LLM_TEMPERATURE,
+            max_tokens=LLM_MAX_TOKENS,
+            timeout=LLM_TIMEOUT,
+            max_retries=0,
         )
+
+    def _invocar_con_reintentos(self, llm: ChatOpenAI, mensajes: list, rol: str) -> tuple:
+        """
+        Invocar LLM con reintentos exponenciales y medición de latencia/tokens.
+        Retorna (respuesta, tokens_entrada, tokens_salida, latencia_ms).
+        Fallback a MockLLM si falla tras todos los reintentos.
+        """
+        import time as _time
+
+        inicio = _time.time()
+        ultimo_error = None
+
+        for intento in range(1, LLM_MAX_RETRIES + 1):
+            try:
+                respuesta = llm.invoke(mensajes)
+                latencia_ms = int((_time.time() - inicio) * 1000)
+
+                # Extraer tokens reales de usage_metadata (LangChain ChatOpenAI)
+                usage = getattr(respuesta, "usage_metadata", None) or {}
+                tokens_entrada = usage.get("input_tokens", 0)
+                tokens_salida = usage.get("output_tokens", 0)
+
+                return respuesta, tokens_entrada, tokens_salida, latencia_ms
+
+            except Exception as exc:
+                ultimo_error = exc
+                if intento < LLM_MAX_RETRIES:
+                    _time.sleep(2 ** intento)  # backoff exponencial: 2s, 4s, 8s
+                continue
+
+        # Si falló todo, usar MockLLM como fallback
+        respuesta_mock = MockLLM(rol).invoke(mensajes)
+        latencia_ms = int((_time.time() - inicio) * 1000)
+        return respuesta_mock, 0, 0, latencia_ms
 
     def _construir_grafo(self) -> StateGraph:
         """Construir grafo simple: contexto -> planificar -> ejecutar_plan -> guardar."""
@@ -382,8 +442,13 @@ class CAVAAgent:
                 hechos_txt += f"- {h['entidad_tipo']}:{h['entidad_nombre']} - {h['hecho']}\n"
             mensajes.append(SystemMessage(content=hechos_txt))
 
-        # Invocar LLM
-        respuesta = self.llms["orquestador"].invoke(mensajes)
+        # Invocar LLM con reintentos y medición de latencia/tokens
+        respuesta, tokens_ent, tokens_sal, lat_ms = self._invocar_con_reintentos(
+            self.llms["orquestador"], mensajes, "orquestador"
+        )
+        state.tokens_entrada_ultimo = tokens_ent
+        state.tokens_salida_ultimo = tokens_sal
+        state.latencia_ultimo_ms = lat_ms
 
         # Actualizar estado
         state.historial_mensajes.append(HumanMessage(content=state.mensaje_usuario))
@@ -505,7 +570,12 @@ HERRAMIENTAS:
             HumanMessage(content="Analiza el pipeline y decide próximos pasos para hoy.")
         ]
 
-        respuesta = self.llms["orquestador"].invoke(mensajes)  # Usar modelo potente
+        respuesta, tokens_ent, tokens_sal, lat_ms = self._invocar_con_reintentos(
+            self.llms["orquestador"], mensajes, "director_comercial"
+        )
+        state.tokens_entrada_ultimo = tokens_ent
+        state.tokens_salida_ultimo = tokens_sal
+        state.latencia_ultimo_ms = lat_ms
 
         # Parsear decisiones (simplificado)
         self._parsear_decisiones_director(respuesta.content, state)
@@ -591,9 +661,9 @@ HERRAMIENTAS:
             entrada=entrada_serializable,
             salida=salida_serializable,
             herramientas_usadas=list(state.resultados_tools.keys()),
-            tokens_entrada=0,  # TODO: calcular real
-            tokens_salida=0,
-            latencia_ms=0,  # TODO: calcular real
+            tokens_entrada=state.tokens_entrada_ultimo,
+            tokens_salida=state.tokens_salida_ultimo,
+            latencia_ms=state.latencia_ultimo_ms,
             modelo_usado=self.llms[state.agente_activo].model_name,
             exito=state.error is None,
             error_mensaje=state.error

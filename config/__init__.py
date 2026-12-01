@@ -1,0 +1,1 @@
+"""Paquete de configuración centralizada para CAVA Agente Comercial."""
