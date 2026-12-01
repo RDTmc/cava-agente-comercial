@@ -1,14 +1,17 @@
 """
 Tool: Notificar Cliente.
-Envía comunicaciones (email, WhatsApp simulado) a clientes y leads.
+Envía comunicaciones (email real vía Gmail, WhatsApp simulado) a clientes y leads.
 Registra la actividad en CRM.
 """
 
 from typing import Dict, Any, Optional
 from datetime import datetime
 import json
+import smtplib
+from email.message import EmailMessage
 from langchain_core.tools import tool
 from src.rag.database import CAVADatabase
+from config.settings import GMAIL_ADDRESS, GMAIL_APP_PASSWORD
 
 
 @tool
@@ -40,6 +43,7 @@ def notificar_cliente(
 
     SALIDA:
         Dict con resultado del envío: enviado (bool), actividad_id, canal, destinatario, mensaje_id, timestamp.
+        Si canal='email' y hay credenciales de Gmail configuradas, el envío es real vía SMTP.
 
     REGLA QUE ACTIVA: Cuando se necesita comunicar con un cliente (seguimiento, propuesta, reactivación).
     """
@@ -75,8 +79,15 @@ def notificar_cliente(
             return {"enviado": False, "error": "Se requiere asunto y contenido o plantilla/tipo_mensaje"}
         mensaje = {"asunto": asunto, "contenido": contenido}
 
-    # Simular envío (en producción: integración real con Gmail API, WhatsApp Business, etc.)
-    resultado_envio = _simular_envio(canal, opp_data, mensaje)
+    # Enviar según canal
+    if canal == "email" and GMAIL_ADDRESS and GMAIL_APP_PASSWORD:
+        resultado_envio = _enviar_email_real(
+            destinatario=opp_data.get("contacto_email"),
+            asunto=mensaje.get("asunto", "CAVA Estudio"),
+            contenido=mensaje.get("contenido", "")
+        )
+    else:
+        resultado_envio = _simular_envio(canal, opp_data, mensaje)
 
     # Registrar actividad en CRM
     act_id = db.registrar_actividad({
@@ -102,6 +113,58 @@ def notificar_cliente(
         "mensaje_id": resultado_envio.get("mensaje_id"),
         "timestamp": datetime.now().isoformat()
     }
+
+
+def _enviar_email_real(destinatario: str, asunto: str, contenido: str) -> Dict[str, Any]:
+    """
+    Enviar email real vía SMTP de Gmail.
+
+    Requiere GMAIL_ADDRESS y GMAIL_APP_PASSWORD configurados en variables de entorno.
+    """
+    if not destinatario:
+        return {
+            "exito": False,
+            "error": "No hay destinatario de email",
+            "proveedor": "Gmail SMTP"
+        }
+
+    try:
+        msg = EmailMessage()
+        msg["From"] = GMAIL_ADDRESS
+        msg["To"] = destinatario
+        msg["Subject"] = asunto
+        msg.set_content(contenido)
+
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as servidor:
+            servidor.login(GMAIL_ADDRESS, GMAIL_APP_PASSWORD)
+            servidor.send_message(msg)
+
+        return {
+            "exito": True,
+            "mensaje_id": f"gmail_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            "proveedor": "Gmail SMTP",
+            "destinatario": destinatario,
+            "latencia_ms": 0
+        }
+
+    except smtplib.SMTPAuthenticationError as e:
+        return {
+            "exito": False,
+            "error": f"Error de autenticación Gmail: {str(e)}",
+            "proveedor": "Gmail SMTP"
+        }
+    except smtplib.SMTPException as e:
+        return {
+            "exito": False,
+            "error": f"Error SMTP Gmail: {str(e)}",
+            "proveedor": "Gmail SMTP"
+        }
+    except Exception as e:
+        return {
+            "exito": False,
+            "error": f"Error enviando email: {str(e)}",
+            "proveedor": "Gmail SMTP"
+        }
 
 
 def _obtener_datos_oportunidad(db: CAVADatabase, oportunidad_id: int) -> Dict:

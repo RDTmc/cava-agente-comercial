@@ -9,6 +9,7 @@ from src.tools.generar_propuesta import generar_propuesta
 from src.tools.validar_politica import validar_politica
 from src.tools.notificar_cliente import notificar_cliente
 from src.tools.buscar_casos import buscar_casos
+from src.tools.exportar_csv import exportar_csv, importar_csv
 
 __all__ = [
     "consultar_lead",
@@ -17,4 +18,6 @@ __all__ = [
     "validar_politica",
     "notificar_cliente",
     "buscar_casos",
+    "exportar_csv",
+    "importar_csv",
 ]

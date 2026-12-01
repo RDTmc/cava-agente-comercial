@@ -28,6 +28,11 @@ OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/ap
 # Google Gemini (proveedor secundario, para evaluación comparativa)
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
+# Gmail (envío real de correos a prospectos/leads/clientes)
+# Cuenta de ejemplo: estudio.cava.cl@gmail.com
+GMAIL_ADDRESS = os.getenv("GMAIL_ADDRESS")
+GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
+
 # Modo test: si es True usa MockLLM, si es False usa LLM real
 CAVA_TEST_MODE = os.getenv("CAVA_TEST_MODE", "true").lower() == "true"
 
