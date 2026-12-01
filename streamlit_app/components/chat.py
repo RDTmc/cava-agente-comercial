@@ -3,10 +3,26 @@ Chat estilo Linear.app
 Encabezado sobrio con gradiente focal sutil en area superior.
 Badges minimalistas sin borde, iconos nativos de Streamlit solo donde funcionen.
 Boton reinicio pequeno e indistinto hasta hover.
+Banner de decision con color por agente activo.
+Expander de trace/razonamiento con JSON completo.
+Exportacion a PDF de conversaciones.
+Casos de ejemplo en sidebar.
 """
 
+import json
 import streamlit as st
 from src.agent.core import CAVAAgent
+
+try:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import cm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+    from io import BytesIO
+    _REPORTLAB_DISPONIBLE = True
+except Exception:
+    _REPORTLAB_DISPONIBLE = False
 
 
 # ============================================================
@@ -101,13 +117,97 @@ def _extract_oportunidad_id(sel):
 
 
 # ============================================================
-# Respuesta del agente
+# Constantes y helpers de banner de decisión
 # ============================================================
+COLOR_AGENTE = {
+    "orquestador": "#7cc016",
+    "investigador": "#4dabf7",
+    "director_comercial": "#ffa94d",
+    "redactor": "#b197fc",
+}
+
+
+def _banner_decision(agente_nombre: str, razon: str, confianza: float = None):
+    """Banner de decisión con color por agente activo (estilo Linear pill)."""
+    color = COLOR_AGENTE.get(agente_nombre, "#9ca3af")
+    confianza_txt = f" (confianza: {confianza:.0%})" if confianza is not None else ""
+    st.markdown(
+        f'<div style="display:flex;align-items:center;gap:8px;'
+        f'background:{color};color:#fff;border-radius:6px;padding:8px 12px;'
+        f'margin-bottom:10px;font-size:0.875rem;font-weight:600;">'
+        f'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;'
+        f'background:#fff;"></span>'
+        f'<span>{agente_nombre.replace("_", " ").title()}</span>'
+        f'<span style="margin-left:auto;font-size:0.75rem;opacity:0.9;">'
+        f'{razon}{confianza_txt}</span>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+
+# ============================================================
+# Exportación a PDF de conversaciones
+# ============================================================
+def _exportar_pdf(chat_history):
+    """Genera un PDF con el historial de la conversación."""
+    if not _REPORTLAB_DISPONIBLE:
+        return None
+
+    buf = BytesIO()
+    doc = SimpleDocTemplate(
+        buf, pagesize=A4,
+        topMargin=2 * cm, bottomMargin=2 * cm,
+        leftMargin=2 * cm, rightMargin=2 * cm,
+        title="CAVA Chat — Conversación",
+    )
+
+    styles = getSampleStyleSheet()
+    estilo_titulo = ParagraphStyle(
+        "titulo", parent=styles["Title"],
+        fontSize=16, textColor=colors.HexColor("#121826"),
+        spaceAfter=12,
+    )
+    estilo_cuerpo = ParagraphStyle(
+        "cuerpo", parent=styles["Normal"],
+        fontSize=9.5, leading=13, textColor=colors.HexColor("#121826"),
+        spaceAfter=8,
+    )
+    estilo_agente = ParagraphStyle(
+        "agente", parent=styles["Normal"],
+        fontSize=8.5, leading=11,
+        textColor=colors.HexColor("#6b7280"),
+        spaceBefore=6, spaceAfter=2,
+    )
+
+    story = []
+    story.append(Paragraph("CAVA Chat — Reporte de conversación", estilo_titulo))
+    story.append(Spacer(1, 6))
+
+    for msg in chat_history:
+        rol = msg["role"].upper()
+        contenido = msg["content"]
+        agente = msg.get("agente", "")
+        if rol == "USER":
+            story.append(Paragraph("USUARIO", estilo_agente))
+            story.append(Paragraph(contenido, estilo_cuerpo))
+        elif rol == "ASSISTANT":
+            nombre_agente = agente.replace("_", " ").title() if agente else "Asistente"
+            story.append(Paragraph(f"ASISTENTE — {nombre_agente}", estilo_agente))
+            story.append(Paragraph(contenido, estilo_cuerpo))
+
+    doc.build(story)
+    return buf.getvalue()
+
+
 def _render_respuesta(res):
     agente_activo = res.get("agente_activo", "orquestador")
     respuesta = res["respuesta"]
 
-    _badge(agente_activo)
+    # Banner de decisión con color por agente
+    razon = res.get("razon_decision", "")
+    confianza = res.get("confianza_decision", None)
+    _banner_decision(agente_activo, razon, confianza)
+
     st.markdown(respuesta)
 
     tools = res.get("tools_usadas", [])
@@ -121,6 +221,21 @@ def _render_respuesta(res):
     if res.get("requiere_aprobacion"):
         st.info("Esta accion requiere tu validacion antes de ejecutarse.")
 
+    # Expander de trace/razonamiento con JSON completo
+    with st.expander("Trace de ejecucion", expanded=False):
+        trace = {
+            "agente_activo": agente_activo,
+            "tools_usadas": tools,
+            "requiere_aprobacion": res.get("requiere_aprobacion", False),
+            "razon_decision": razon,
+            "confianza_decision": confianza,
+            "tokens_entrada": res.get("tokens_entrada", 0),
+            "tokens_salida": res.get("tokens_salida", 0),
+            "latencia_ms": res.get("latencia_ms", 0),
+            "estado": res.get("estado", {}),
+        }
+        st.json(trace)
+
 
 def _procesar_mensaje(agente, prompt, oportunidad_id):
     try:
@@ -132,6 +247,15 @@ def _procesar_mensaje(agente, prompt, oportunidad_id):
             "tools_usadas": [],
             "requiere_aprobacion": False,
         }
+
+    # Asegurar campos de trace para el banner y expander
+    resultado.setdefault("razon_decision", "")
+    resultado.setdefault("confianza_decision", None)
+    resultado.setdefault("tokens_entrada", 0)
+    resultado.setdefault("tokens_salida", 0)
+    resultado.setdefault("latencia_ms", 0)
+    resultado.setdefault("estado", {})
+
     return resultado
 
 
@@ -181,6 +305,21 @@ def _render_contexto(agente):
     except Exception:
         pipeline = []
 
+    # Casos de ejemplo en sidebar
+    with st.sidebar:
+        st.divider()
+        st.caption("Casos de ejemplo")
+        ejemplos = [
+            "Investiga empresa Bimbo para primer contacto",
+            "¿Cómo va el pipeline hoy?",
+            "Genera propuesta para oportunidad 1",
+            "Reactiva leads fríos de más de 30 días",
+        ]
+        for i, ej in enumerate(ejemplos):
+            if st.button(ej, key=f"ejemplo_{i}", use_container_width=True):
+                st.session_state["ejemplo_seleccionado"] = ej
+                st.rerun()
+
     col1, col2 = st.columns([9, 1])
     with col1:
         opciones = _build_lead_options(pipeline)
@@ -193,9 +332,15 @@ def _render_contexto(agente):
     with col2:
         if st.button(":material/refresh:", key="btn_reiniciar", help="Reiniciar conversación"):
             st.session_state.chat_history = []
+            st.session_state.pop("ejemplo_seleccionado", None)
             st.rerun()
 
-    return _extract_oportunidad_id(seleccion)
+    # Si se seleccionó un ejemplo, usarlo como prompt
+    ejemplo = st.session_state.pop("ejemplo_seleccionado", None)
+    if ejemplo:
+        return _extract_oportunidad_id(seleccion), ejemplo
+
+    return _extract_oportunidad_id(seleccion), None
 
 
 # ============================================================
@@ -206,6 +351,17 @@ def _render_historial():
         with st.chat_message(msg["role"]):
             if msg["role"] == "assistant":
                 _badge(msg.get("agente", "orquestador"))
+                razon = msg.get("razon_decision", "")
+                confianza = msg.get("confianza_decision", None)
+                if razon:
+                    _banner_decision(msg.get("agente", "orquestador"), razon, confianza)
+                tools = msg.get("tools_usadas", [])
+                if tools:
+                    st.markdown(
+                        f'<div style="margin-top:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.04);'
+                        f'font-size:0.625rem;color:#4b5060;">{", ".join(tools)}</div>',
+                        unsafe_allow_html=True,
+                    )
             st.markdown(msg["content"])
 
 
@@ -216,10 +372,40 @@ def render_chat(agente: CAVAAgent):
     if "chat_history" not in st.session_state:
         st.session_state.chat_history = []
 
-    oportunidad_id = _render_contexto(agente)
+    resultado_contexto = _render_contexto(agente)
+    if isinstance(resultado_contexto, tuple):
+        oportunidad_id, ejemplo_texto = resultado_contexto
+    else:
+        oportunidad_id = resultado_contexto
+        ejemplo_texto = None
+
     _render_historial()
 
-    if prompt := st.chat_input("Escribe tu consulta...", key="ci"):
+    # Boton de exportar PDF (solo si hay historial y reportlab disponible)
+    if st.session_state.chat_history and _REPORTLAB_DISPONIBLE:
+        col_export, col_spacer = st.columns([1, 6])
+        with col_export:
+            pdf_bytes = _exportar_pdf(st.session_state.chat_history)
+            if pdf_bytes:
+                st.download_button(
+                    label="Descargar PDF",
+                    data=pdf_bytes,
+                    file_name="cava_chat_conversacion.pdf",
+                    mime="application/pdf",
+                    key="btn_export_pdf",
+                    help="Descargar la conversación como PDF",
+                )
+
+    # Usar ejemplo si se seleccionó uno, de lo contrario usar el input del chat
+    if ejemplo_texto:
+        prompt = ejemplo_texto
+    else:
+        prompt = None
+
+    if prompt := st.chat_input("Escribe tu consulta...", key="ci") or ejemplo_texto:
+        if ejemplo_texto:
+            # Limpiar el ejemplo después de usarlo
+            pass
         st.session_state.chat_history.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.markdown(prompt)
@@ -233,4 +419,7 @@ def render_chat(agente: CAVAAgent):
             "role": "assistant",
             "content": resultado["respuesta"],
             "agente": resultado.get("agente_activo", "orquestador"),
+            "razon_decision": resultado.get("razon_decision", ""),
+            "confianza_decision": resultado.get("confianza_decision", None),
+            "tools_usadas": resultado.get("tools_usadas", []),
         })
