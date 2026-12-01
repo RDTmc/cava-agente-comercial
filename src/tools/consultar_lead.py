@@ -4,9 +4,11 @@ Obtiene información completa de una empresa, contactos y oportunidades asociada
 """
 
 from typing import Dict, Any, Optional, List
+from langchain_core.tools import tool
 from src.rag.database import CAVADatabase
 
 
+@tool
 def consultar_lead(
     db: CAVADatabase,
     lead_id: int = None,
@@ -17,16 +19,22 @@ def consultar_lead(
     """
     Consultar lead/empresa por ID o nombre.
 
-    Args:
-        db: Instancia de base de datos
-        lead_id: ID del lead (alias de empresa_id)
-        empresa_id: ID de la empresa
-        oportunidad_id: ID de la oportunidad (para buscar empresa relacionada)
-        nombre_empresa: Nombre parcial de la empresa para búsqueda difusa
+    ENTRADA:
+        - lead_id: ID del lead (alias de empresa_id)
+        - empresa_id: ID de la empresa
+        - oportunidad_id: ID de la oportunidad (para buscar empresa relacionada)
+        - nombre_empresa: Nombre parcial de la empresa para búsqueda difusa
 
-    Returns:
-        Dict con empresa, contactos, oportunidades y actividades
+    SALIDA:
+        Dict con empresa, contactos, oportunidades, actividades_recientes,
+        historial_cliente, devoluciones_previas_90d, prioridad_score y resumen.
+
+    REGLA QUE ACTIVA: Siempre que se necesite información de un lead/empresa.
     """
+    # Validación de entrada
+    if not any([lead_id, empresa_id, oportunidad_id, nombre_empresa]):
+        return {"error": "No se especificó lead_id, empresa_id, oportunidad_id ni nombre_empresa"}
+
     # Resolver ID de empresa
     eid = empresa_id or lead_id
 
@@ -78,11 +86,18 @@ def consultar_lead(
     # Calcular score de prioridad
     prioridad_score = _calcular_prioridad(empresa, oportunidades)
 
+    # Historial del cliente (memoria episódica relacionada con esta empresa)
+    # TODO: Poblar desde memoria_episodica filtrando por empresa_id en entrada/salida
+    historial_cliente = []
+    devoluciones_previas_90d = 0
+
     return {
         "empresa": empresa,
         "contactos": contactos,
         "oportunidades": oportunidades,
         "actividades_recientes": actividades,
+        "historial_cliente": historial_cliente,
+        "devoluciones_previas_90d": devoluciones_previas_90d,
         "prioridad_score": prioridad_score,
         "resumen": _generar_resumen(empresa, contactos, oportunidades)
     }

@@ -7,9 +7,11 @@ Registra la actividad en CRM.
 from typing import Dict, Any, Optional
 from datetime import datetime
 import json
+from langchain_core.tools import tool
 from src.rag.database import CAVADatabase
 
 
+@tool
 def notificar_cliente(
     db: CAVADatabase,
     oportunidad_id: Optional[int] = None,
@@ -25,20 +27,21 @@ def notificar_cliente(
     """
     Enviar notificación a cliente/lead.
 
-    Args:
-        db: Instancia de base de datos
-        oportunidad_id: ID de la oportunidad
-        canal: Canal de envío
-        tipo_mensaje: Tipo de mensaje predefinido
-        plantilla_id: ID de plantilla personalizada
-        variables: Variables para plantilla
-        asunto: Asunto (si no usa plantilla)
-        contenido: Contenido (si no usa plantilla)
-        requiere_aprobacion: Si True, requiere aprobación humana (Yellow/Red)
-        aprobado_humano: Si True, ya fue aprobado
+    ENTRADA:
+        - oportunidad_id: ID de la oportunidad (requerido)
+        - canal: Canal de envío ('email', 'whatsapp', 'linkedin')
+        - tipo_mensaje: Tipo de mensaje predefinido
+        - plantilla_id: ID de plantilla personalizada
+        - variables: Variables para plantilla
+        - asunto: Asunto (si no usa plantilla)
+        - contenido: Contenido (si no usa plantilla)
+        - requiere_aprobacion: Si True, requiere aprobación humana
+        - aprobado_humano: Si True, ya fue aprobado
 
-    Returns:
-        Dict con resultado del envío
+    SALIDA:
+        Dict con resultado del envío: enviado (bool), actividad_id, canal, destinatario, mensaje_id, timestamp.
+
+    REGLA QUE ACTIVA: Cuando se necesita comunicar con un cliente (seguimiento, propuesta, reactivación).
     """
     # Validar oportunidad_id requerido
     if oportunidad_id is None:

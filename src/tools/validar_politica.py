@@ -4,9 +4,11 @@ Verifica que propuestas, acciones o decisiones cumplan políticas internas de CA
 """
 
 from typing import Dict, Any, List
+from langchain_core.tools import tool
 from src.rag.database import CAVADatabase
 
 
+@tool
 def validar_politica(
     db: CAVADatabase,
     tipo_validacion: str,  # 'propuesta', 'descuento', 'alcance', 'terminos', 'contrato'
@@ -15,14 +17,19 @@ def validar_politica(
     """
     Validar cumplimiento de políticas comerciales.
 
-    Args:
-        db: Instancia de base de datos
-        tipo_validacion: Tipo de validación a realizar
-        datos: Datos a validar (propuesta, oportunidad, etc.)
+    ENTRADA:
+        - tipo_validacion: Tipo de validación ('propuesta', 'descuento', 'alcance', 'terminos', 'contrato')
+        - datos: Datos a validar (propuesta, oportunidad, etc.)
 
-    Returns:
-        Dict con resultado: valido (bool), advertencias, errores, recomendaciones
+    SALIDA:
+        Dict con resultado: valido (bool), advertencias, errores, recomendaciones.
+
+    REGLA QUE ACTIVA: Cuando se necesita validar una propuesta, descuento, alcance, términos o contrato.
     """
+    # Validación de entrada
+    if not tipo_validacion:
+        return {"valido": False, "error": "tipo_validacion es requerido"}
+
     validadores = {
         "propuesta": _validar_propuesta,
         "descuento": _validar_descuento,

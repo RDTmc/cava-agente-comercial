@@ -5,10 +5,12 @@ Crea propuestas desde plantillas con variables personalizadas.
 
 from typing import Dict, Any, Optional
 from datetime import datetime
+from langchain_core.tools import tool
 from src.rag.database import CAVADatabase
 from src.rag.embeddings import get_embeddings
 
 
+@tool
 def generar_propuesta(
     db: CAVADatabase,
     oportunidad_id: int,
@@ -19,16 +21,22 @@ def generar_propuesta(
     """
     Generar propuesta comercial desde plantilla.
 
-    Args:
-        db: Instancia de base de datos
-        oportunidad_id: ID de la oportunidad
-        plantilla_id: ID de plantilla a usar (default: 1 = Branding)
-        variables_extra: Variables adicionales para personalizar
-        guardar_como_nueva: Si True, guarda como nueva versión en BD
+    ENTRADA:
+        - oportunidad_id: ID de la oportunidad (requerido)
+        - plantilla_id: ID de plantilla a usar (default: 1 = Branding)
+        - variables_extra: Variables adicionales para personalizar
+        - guardar_como_nueva: Si True, guarda como nueva versión en BD
 
-    Returns:
-        Dict con propuesta generada (markdown, html, metadata)
+    SALIDA:
+        Dict con propuesta generada: propuesta_id, oportunidad_id, version, titulo,
+        contenido_markdown, contenido_html, variables_usadas, monto_total, estado.
+
+    REGLA QUE ACTIVA: Cuando se necesita generar una propuesta comercial para una oportunidad.
     """
+    # Validación de entrada
+    if not oportunidad_id:
+        return {"error": "oportunidad_id es requerido"}
+
     # 1. Obtener datos de oportunidad, empresa, contacto
     opp_row = db.conn.execute("""
         SELECT o.*, e.nombre as empresa_nombre, e.industria, e.tamaño, e.region,

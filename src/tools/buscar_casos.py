@@ -4,10 +4,19 @@ Busca casos relevantes en la base de conocimiento por similitud semántica.
 """
 
 from typing import Dict, Any, List, Optional
+from functools import lru_cache
+from langchain_core.tools import tool
 from src.rag.database import CAVADatabase
 from src.rag.embeddings import get_embeddings
 
 
+@lru_cache(maxsize=1)
+def _get_embeddings():
+    """Cache de embeddings para no recargar el modelo en cada búsqueda."""
+    return get_embeddings()
+
+
+@tool
 def buscar_casos(
     db: CAVADatabase,
     query: str = None,
@@ -21,20 +30,25 @@ def buscar_casos(
     """
     Buscar casos de estudio relevantes.
 
-    Args:
-        db: Instancia de base de datos
-        query: Texto de búsqueda libre
-        oportunidad_id: Buscar casos relevantes para esta oportunidad
-        lead_id: Buscar casos para este lead (alias empresa_id)
-        empresa_id: Buscar casos para esta empresa
-        categoria: Categoría de documentos a buscar
-        limite: Máximo resultados
-        umbral_similitud: Umbral mínimo de similitud coseno (0-1)
+    ENTRADA:
+        - query: Texto de búsqueda libre
+        - oportunidad_id: Buscar casos relevantes para esta oportunidad
+        - lead_id: Buscar casos para este lead (alias empresa_id)
+        - empresa_id: Buscar casos para esta empresa
+        - categoria: Categoría de documentos a buscar
+        - limite: Máximo resultados
+        - umbral_similitud: Umbral mínimo de similitud coseno (0-1)
 
-    Returns:
-        Lista de casos con metadata y similitud
+    SALIDA:
+        Lista de casos con metadata y similitud.
+
+    REGLA QUE ACTIVA: Cuando se necesita contexto semántico de casos similares.
     """
-    embeddings = get_embeddings()
+    # Validación de entrada
+    if not any([query, oportunidad_id, lead_id, empresa_id]):
+        return []
+
+    embeddings = _get_embeddings()
 
     # Determinar query de búsqueda
     if not query:

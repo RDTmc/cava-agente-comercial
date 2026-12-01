@@ -325,7 +325,7 @@ class CAVAAgent:
             
             try:
                 if paso.herramienta and paso.herramienta in tools_map:
-                    resultado = tools_map[paso.herramienta](self.db, **paso.argumentos)
+                    resultado = tools_map[paso.herramienta].func(self.db, **paso.argumentos)
                     state.resultados_tools[paso.herramienta] = resultado
                     paso.resultado = resultado
                     paso.completado = True
@@ -692,7 +692,7 @@ HERRAMIENTAS:
 
         if herramienta in tools_map:
             try:
-                resultado = tools_map[herramienta](self.db, **args)
+                resultado = tools_map[herramienta].func(self.db, **args)
                 state.resultados_tools[herramienta] = resultado
                 paso.resultado = resultado
                 paso.completado = True

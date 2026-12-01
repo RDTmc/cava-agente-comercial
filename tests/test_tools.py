@@ -24,7 +24,7 @@ class TestConsultarLead:
     """Tests para consultar_lead."""
 
     def test_consultar_por_empresa_id(self, db):
-        result = consultar_lead(db, empresa_id=1)
+        result = consultar_lead.func(db, empresa_id=1)
         assert "empresa" in result
         assert result["empresa"]["id"] == 1
         assert "contactos" in result
@@ -32,12 +32,12 @@ class TestConsultarLead:
         assert "prioridad_score" in result
 
     def test_consultar_por_nombre_empresa(self, db):
-        result = consultar_lead(db, nombre_empresa="Agrícola")
+        result = consultar_lead.func(db, nombre_empresa="Agrícola")
         assert "empresa" in result
         assert "Agrícola" in result["empresa"]["nombre"]
 
     def test_consultar_inexistente(self, db):
-        result = consultar_lead(db, empresa_id=99999)
+        result = consultar_lead.func(db, empresa_id=99999)
         assert "error" in result
 
 
@@ -45,7 +45,7 @@ class TestBuscarCasos:
     """Tests para buscar_casos."""
 
     def test_buscar_por_oportunidad(self, db):
-        cases = buscar_casos(db, oportunidad_id=1, limite=3)
+        cases = buscar_casos.func(db, oportunidad_id=1, limite=3)
         assert isinstance(cases, list)
         for c in cases:
             assert "titulo" in c
@@ -53,7 +53,7 @@ class TestBuscarCasos:
             assert "relevancia" in c
 
     def test_buscar_por_query_libre(self, db):
-        cases = buscar_casos(db, query="packaging sostenible", limite=3)
+        cases = buscar_casos.func(db, query="packaging sostenible", limite=3)
         assert isinstance(cases, list)
         # Debe encontrar el caso de Snacks Saludables
 
@@ -62,7 +62,7 @@ class TestActualizarCRM:
     """Tests para actualizar_crm."""
 
     def test_registrar_actividad_verde(self, db):
-        result = actualizar_crm(db, "registrar_actividad", {
+        result = actualizar_crm.func(db, "registrar_actividad", {
             "oportunidad_id": 1,
             "tipo": "nota_interna",
             "contenido": "Test unitario",
@@ -72,7 +72,7 @@ class TestActualizarCRM:
         assert result["autonomia"]["nivel"] == "VERDE"
 
     def test_crear_empresa(self, db):
-        result = actualizar_crm(db, "crear_empresa", {
+        result = actualizar_crm.func(db, "crear_empresa", {
             "nombre": "Empresa Test Pytest",
             "industria": "Test",
             "tamaño": "pequeña",
@@ -87,7 +87,7 @@ class TestGenerarPropuesta:
     """Tests para generar_propuesta."""
 
     def test_generar_propuesta_branding(self, db):
-        result = generar_propuesta(db, oportunidad_id=1, plantilla_id=1)
+        result = generar_propuesta.func(db, oportunidad_id=1, plantilla_id=1)
         assert "propuesta_id" in result
         assert "contenido_markdown" in result
         assert "variables_usadas" in result
@@ -98,7 +98,7 @@ class TestValidarPolitica:
     """Tests para validar_politica."""
 
     def test_validar_propuesta_sin_errores(self, db):
-        result = validar_politica(db, "propuesta", {
+        result = validar_politica.func(db, "propuesta", {
             "monto_total": 15_000_000,
             "descuento_porcentaje": 5,
             "cuotas": 3,
@@ -107,7 +107,7 @@ class TestValidarPolitica:
         assert result["valido"] is True
 
     def test_validar_descuento_excesivo(self, db):
-        result = validar_politica(db, "descuento", {
+        result = validar_politica.func(db, "descuento", {
             "descuento_porcentaje": 20,
             "monto_original": 10_000_000
         })
@@ -119,7 +119,7 @@ class TestNotificarCliente:
     """Tests para notificar_cliente."""
 
     def test_notificar_seguimiento(self, db):
-        result = notificar_cliente(db, oportunidad_id=1, tipo_mensaje="seguimiento")
+        result = notificar_cliente.func(db, oportunidad_id=1, tipo_mensaje="seguimiento")
         assert result["enviado"] is True
         assert "actividad_id" in result
 

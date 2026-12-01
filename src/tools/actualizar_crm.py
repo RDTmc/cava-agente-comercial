@@ -6,9 +6,11 @@ Modifica empresas, contactos, oportunidades, actividades en la base de datos.
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 import json
+from langchain_core.tools import tool
 from src.rag.database import CAVADatabase
 
 
+@tool
 def actualizar_crm(
     db: CAVADatabase,
     accion: str,  # 'crear_empresa', 'actualizar_empresa', 'crear_oportunidad', 'actualizar_oportunidad', 'registrar_actividad'
@@ -18,15 +20,23 @@ def actualizar_crm(
     """
     Actualizar CRM con validaciones de autonomía (Green/Yellow/Red).
 
-    Args:
-        db: Instancia de base de datos
-        accion: Tipo de operación
-        datos: Datos para la operación
-        usuario: Quién realiza la acción (para auditoría)
+    ENTRADA:
+        - accion: Tipo de operación ('crear_empresa', 'actualizar_empresa', 'crear_oportunidad', 'actualizar_oportunidad', 'registrar_actividad')
+        - datos: Datos para la operación
+        - usuario: Quién realiza la acción (para auditoría)
 
-    Returns:
-        Dict con resultado y metadata de autonomía
+    SALIDA:
+        Dict con resultado: exito (bool), resultado, autonomia, timestamp, o error.
+
+    REGLA QUE ACTIVA: Cuando se necesita modificar datos del CRM (empresas, oportunidades, actividades).
     """
+    # Validación de entrada
+    if not accion:
+        return {"error": "accion es requerido"}
+
+    if not datos:
+        return {"error": "datos es requerido"}
+
     # Determinar nivel de autonomía requerido
     autonomia = _determinar_autonomia(accion, datos)
 
