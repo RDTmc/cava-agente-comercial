@@ -237,6 +237,12 @@ def _render_respuesta(res):
             "estado": res.get("estado", {}),
         }
         st.json(trace)
+        # Bloque de texto con botón de copiar nativo de Streamlit
+        import json as _json
+        st.code(
+            _json.dumps(trace, ensure_ascii=False, indent=2, default=str),
+            language="json",
+        )
 
 
 def _procesar_mensaje(agente, prompt, oportunidad_id):

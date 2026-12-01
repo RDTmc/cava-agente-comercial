@@ -331,11 +331,12 @@ class CAVAAgent:
         elif agente == "director_comercial":
             state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
         elif agente == "importador_csv":
-            # Extraer solo la parte del CSV del mensaje (buscar la línea que empieza con "id,")
+            # Extraer solo la parte del CSV del mensaje (buscar la línea de encabezado)
             lineas = state.mensaje_usuario.split('\n')
             linea_csv_inicio = None
+            encabezados_csv = ('id,', 'empresa_id,', 'nombre,', 'titulo,', 'contacto_id,', 'oportunidad_id,')
             for i, linea in enumerate(lineas):
-                if linea.strip().startswith('id,'):
+                if linea.strip().lower().startswith(encabezados_csv):
                     linea_csv_inicio = i
                     break
             if linea_csv_inicio is not None:
