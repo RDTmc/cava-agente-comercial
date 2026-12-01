@@ -281,6 +281,11 @@ def render_explorar_crm(db: CAVADatabase):
         if not contactos:
             st.info("Sin contactos registrados.")
         else:
+            # Buscador en vivo para contactos (arriba de la lista; el JS consulta
+            # las filas en vivo con reintentos, así el orden de render no importa)
+            st.markdown('<div id="crm-search-contactos"></div>', unsafe_allow_html=True)
+            components.html(_search_js("crm-search-contactos", ".crm-row-contactos", "contacto", "contactos", "Buscar por nombre, cargo o empresa…"), height=0, scrolling=False)
+
             for c in contactos:
                 cid = c.get("id", "—")
                 nombre = c.get("nombre", "—")
@@ -306,10 +311,6 @@ def render_explorar_crm(db: CAVADatabase):
                 )
                 with st.expander(f"Detalle #{cid}", expanded=False):
                     st.json({k: v for k, v in c.items() if k != "_vp"})
-
-            # Buscador en vivo para contactos (después de las filas, igual que Empresas)
-            st.markdown('<div id="crm-search-contactos"></div>', unsafe_allow_html=True)
-            components.html(_search_js("crm-search-contactos", ".crm-row-contactos", "contacto", "contactos", "Buscar por nombre, cargo o empresa…"), height=0, scrolling=False)
 
     with tab3:
         try:
@@ -419,6 +420,11 @@ def render_explorar_crm(db: CAVADatabase):
         if not documentos:
             st.info("Sin documentos de conocimiento registrados.")
         else:
+            # Buscador en vivo para documentos (arriba de la lista; el JS consulta
+            # las filas en vivo con reintentos, así el orden de render no importa)
+            st.markdown('<div id="crm-search-documentos"></div>', unsafe_allow_html=True)
+            components.html(_search_js("crm-search-documentos", ".crm-row-documentos", "documento", "documentos", "Buscar por título o categoría…"), height=0, scrolling=False)
+
             for d in documentos:
                 did = d.get("id", "—")
                 titulo = d.get("titulo", "—")
@@ -439,7 +445,3 @@ def render_explorar_crm(db: CAVADatabase):
                 )
                 with st.expander(f"Detalle #{did}", expanded=False):
                     st.json(d)
-
-            # Buscador en vivo para documentos (después de las filas, igual que Empresas)
-            st.markdown('<div id="crm-search-documentos"></div>', unsafe_allow_html=True)
-            components.html(_search_js("crm-search-documentos", ".crm-row-documentos", "documento", "documentos", "Buscar por título o categoría…"), height=0, scrolling=False)
