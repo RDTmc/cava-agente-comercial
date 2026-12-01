@@ -39,6 +39,9 @@ from src.agent.planner import Planner, PlanStep, TipoPaso, PrioridadPaso, Decisi
 from src.agent.security_filter import validar_entrada
 from src.agent.memory.short_term import ShortTermMemory
 from src.agent.memory.long_term import LongTermMemory
+from src.agent.observability import (
+    generar_trace_id, generar_span_id, generar_session_id, log_evento, ObservabilityCollector,
+)
 from src.tools import (
     consultar_lead, actualizar_crm, generar_propuesta,
     validar_politica, notificar_cliente, buscar_casos,
@@ -137,6 +140,12 @@ class AgentState:
     tokens_salida_ultimo: int = 0
     latencia_ultimo_ms: int = 0
 
+    # Observabilidad y trazabilidad (OpenTelemetry + OpenInference)
+    session_id: str = ""
+    trace_id: str = ""
+    span_id_actual: str = ""
+    parent_span_id: Optional[str] = None
+
 
 class CAVAAgent:
     """
@@ -152,6 +161,8 @@ class CAVAAgent:
         self.memoria_larga = LongTermMemory(self.db, self.embeddings)
         # Historial de conversación a nivel de agente (persiste entre turnos del chat)
         self._historial_conversacion: List = []
+        # Collector de observabilidad por sesión (métricas acumuladas)
+        self._obs_collector: Optional[ObservabilityCollector] = None
         # Determinar test_mode: parametro > variable de entorno > False por defecto
         if test_mode is None:
             test_mode = CAVA_TEST_MODE
@@ -211,6 +222,8 @@ class CAVAAgent:
 
         inicio = _time.time()
         ultimo_error = None
+        span_id = generar_span_id()
+        parent_span_id = getattr(self, "_span_id_padre_actual", None)
 
         for intento in range(1, LLM_MAX_RETRIES + 1):
             try:
@@ -222,6 +235,28 @@ class CAVAAgent:
                 tokens_entrada = usage.get("input_tokens", 0)
                 tokens_salida = usage.get("output_tokens", 0)
 
+                # --- OBSERVABILIDAD: span LLM ---
+                trace_id = getattr(self, "_trace_id_actual", "")
+                log_evento(
+                    trace_id=trace_id,
+                    span_id=span_id,
+                    parent_span_id=parent_span_id,
+                    span_kind="LLM",
+                    nombre=f"llm.{rol}",
+                    duracion_ms=latencia_ms,
+                    atributos={
+                        "llm.model_name": getattr(llm, "model_name", getattr(llm, "model", "mock")),
+                        "llm.token_count.prompt": tokens_entrada,
+                        "llm.token_count.completion": tokens_salida,
+                        "llm.token_count.total": tokens_entrada + tokens_salida,
+                        "llm.rol": rol,
+                        "llm.intento": intento,
+                    },
+                    exito=True,
+                )
+                if self._obs_collector:
+                    self._obs_collector.registrar_llm(tokens_entrada, tokens_salida, latencia_ms, True)
+
                 return respuesta, tokens_entrada, tokens_salida, latencia_ms
 
             except Exception as exc:
@@ -231,8 +266,29 @@ class CAVAAgent:
                 continue
 
         # Si falló todo, usar MockLLM como fallback
-        respuesta_mock = MockLLM(rol).invoke(mensajes)
         latencia_ms = int((_time.time() - inicio) * 1000)
+        trace_id = getattr(self, "_trace_id_actual", "")
+        log_evento(
+            trace_id=trace_id,
+            span_id=span_id,
+            parent_span_id=parent_span_id,
+            span_kind="LLM",
+            nombre=f"llm.{rol}",
+            duracion_ms=latencia_ms,
+            atributos={
+                "llm.model_name": getattr(llm, "model_name", getattr(llm, "model", "mock")),
+                "llm.rol": rol,
+                "llm.intento": LLM_MAX_RETRIES,
+                "llm.fallback_mock": True,
+            },
+            exito=False,
+            error=str(ultimo_error),
+        )
+        if self._obs_collector:
+            self._obs_collector.registrar_llm(0, 0, latencia_ms, False)
+            self._obs_collector.errores += 1
+
+        respuesta_mock = MockLLM(rol).invoke(mensajes)
         return respuesta_mock, 0, 0, latencia_ms
 
     def _construir_grafo(self) -> StateGraph:
@@ -255,7 +311,37 @@ class CAVAAgent:
     def _nodo_planificar(self, state: AgentState) -> AgentState:
         """Nodo único: crear plan basado en mensaje + contexto."""
         state.agente_activo = "orquestador"
-        
+
+        # --- OBSERVABILIDAD: inicializar session_id, trace_id, span raíz por turno ---
+        if not state.session_id:
+            state.session_id = generar_session_id()
+            if self._obs_collector is None:
+                self._obs_collector = ObservabilityCollector(state.session_id)
+        if not state.trace_id:
+            state.trace_id = generar_trace_id()
+            self._obs_collector.registrar_trace(state.trace_id)
+        state.span_id_actual = generar_span_id()
+        state.parent_span_id = None
+        # Guardar en attrs de instancia para que _invocar_con_reintentos los lea
+        self._trace_id_actual = state.trace_id
+        self._span_id_padre_actual = None
+
+        # Span AGENT raíz del turno
+        log_evento(
+            trace_id=state.trace_id,
+            span_id=state.span_id_actual,
+            parent_span_id=None,
+            span_kind="AGENT",
+            nombre="agent.planificar",
+            duracion_ms=0.0,
+            atributos={
+                "agent.name": "cava-orquestador",
+                "session_id": state.session_id,
+                "mensaje_usuario": state.mensaje_usuario[:200],
+            },
+            exito=True,
+        )
+
         # PASO 0: Validar entrada del usuario con Security Filter (DEALER simple)
         # Bloquea mensajes con palabras peligrosas antes de que lleguen al LLM
         es_valido, razon_rechazo = validar_entrada(state.mensaje_usuario)
@@ -396,15 +482,45 @@ class CAVAAgent:
                     return nombre
         return None
 
-    @staticmethod
-    def _llamar_tool(tool, db, **args):
-        """Invocar una tool de forma uniforme.
+    def _llamar_tool(self, tool, db, trace_id: str = "", parent_span_id: Optional[str] = None, **args):
+        """Invocar una tool de forma uniforme con logging de span TOOL.
 
         Las tools con @tool son StructuredTool (la función real está en .func),
         mientras que las funciones planas se llaman directamente.
         """
         fn = tool.func if hasattr(tool, "func") else tool
-        return fn(db, **args)
+        tool_name = getattr(tool, "name", fn.__name__ if hasattr(fn, "__name__") else str(fn))
+        span_id = generar_span_id()
+        inicio = time.time()
+        exito = True
+        error_msg = None
+        try:
+            resultado = fn(db, **args)
+            return resultado
+        except Exception as exc:
+            exito = False
+            error_msg = str(exc)
+            raise
+        finally:
+            duracion_ms = int((time.time() - inicio) * 1000)
+            log_evento(
+                trace_id=trace_id,
+                span_id=span_id,
+                parent_span_id=parent_span_id,
+                span_kind="TOOL",
+                nombre=f"tool.{tool_name}",
+                duracion_ms=duracion_ms,
+                atributos={
+                    "tool.name": tool_name,
+                    "tool.argumentos": {k: str(v)[:200] for k, v in args.items()},
+                },
+                exito=exito,
+                error=error_msg,
+            )
+            if self._obs_collector:
+                self._obs_collector.registrar_tool(exito)
+                if not exito:
+                    self._obs_collector.errores += 1
 
     def _nodo_ejecutar_plan_completo(self, state: AgentState) -> AgentState:
         """Ejecutar todos los pasos del plan secuencialmente en un solo nodo."""
@@ -430,7 +546,7 @@ class CAVAAgent:
             
             try:
                 if paso.herramienta and paso.herramienta in tools_map:
-                    resultado = self._llamar_tool(tools_map[paso.herramienta], self.db, **paso.argumentos)
+                    resultado = self._llamar_tool(tools_map[paso.herramienta], self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, **paso.argumentos)
                     state.resultados_tools[paso.herramienta] = resultado
                     paso.resultado = resultado
                     paso.completado = True
@@ -467,8 +583,8 @@ class CAVAAgent:
         # Usar tools directamente
         lead_id = state.lead_id or state.oportunidad_id
         if lead_id:
-            lead_info = self._llamar_tool(consultar_lead, self.db, lead_id=lead_id)
-            casos = self._llamar_tool(buscar_casos, self.db, lead_id=lead_id, limite=3)
+            lead_info = self._llamar_tool(consultar_lead, self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, lead_id=lead_id)
+            casos = self._llamar_tool(buscar_casos, self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, lead_id=lead_id, limite=3)
             return {"lead": lead_info, "casos_similares": casos}
         return {"estado": "sin_lead_id"}
 
@@ -481,7 +597,7 @@ class CAVAAgent:
         """Lógica simplificada de redacción."""
         opp_id = tarea.get("oportunidad_id") or state.oportunidad_id
         if opp_id:
-            resultado = self._llamar_tool(generar_propuesta, self.db, oportunidad_id=opp_id)
+            resultado = self._llamar_tool(generar_propuesta, self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, oportunidad_id=opp_id)
             return resultado
         # Sin oportunidad: responder la consulta general con el LLM del orquestador
         consulta = tarea.get("consulta") or state.mensaje_usuario or "Saludo del usuario"
@@ -848,7 +964,7 @@ HERRAMIENTAS:
 
         if herramienta in tools_map:
             try:
-                resultado = self._llamar_tool(tools_map[herramienta], self.db, **args)
+                resultado = self._llamar_tool(tools_map[herramienta], self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, **args)
                 state.resultados_tools[herramienta] = resultado
                 paso.resultado = resultado
                 paso.completado = True
@@ -861,10 +977,45 @@ HERRAMIENTAS:
 
     def _nodo_guardar_memoria(self, state: AgentState) -> AgentState:
         """Guardar interacción en memoria episódica y actualizar memoria semántica."""
-        # Serializar resultados para JSON
-        entrada_serializable = _json_serializable({"mensaje": state.mensaje_usuario, "lead_id": state.lead_id})
-        salida_serializable = _json_serializable({"resultado": state.resultados_tools, "completada": state.tarea_completada})
-        
+        # Serializar resultados para JSON (incluir trazabilidad)
+        entrada_serializable = _json_serializable({
+            "mensaje": state.mensaje_usuario,
+            "lead_id": state.lead_id,
+            "session_id": state.session_id,
+            "trace_id": state.trace_id,
+            "span_id": state.span_id_actual,
+        })
+        salida_serializable = _json_serializable({
+            "resultado": state.resultados_tools,
+            "completada": state.tarea_completada,
+            "trace_id": state.trace_id,
+            "span_id": state.span_id_actual,
+        })
+
+        # Duración total del turno para cerrar el span AGENT raíz
+        duracion_turno_ms = 0.0
+        if state.latencia_inicio:
+            duracion_turno_ms = (datetime.now() - state.latencia_inicio).total_seconds() * 1000
+
+        # Span AGENT raíz: cerrar con duración real del turno
+        log_evento(
+            trace_id=state.trace_id,
+            span_id=state.span_id_actual,
+            parent_span_id=None,
+            span_kind="AGENT",
+            nombre="agent.planificar",
+            duracion_ms=duracion_turno_ms,
+            atributos={
+                "agent.name": "cava-orquestador",
+                "session_id": state.session_id,
+                "agente_activo": state.agente_activo,
+                "tarea_completada": state.tarea_completada,
+                "error": state.error,
+            },
+            exito=state.error is None,
+            error=state.error,
+        )
+
         # Registrar en memoria episódica
         self.db.registrar_memoria_episodica(
             agente=state.agente_activo,
@@ -1032,6 +1183,10 @@ REGLAS:
 
     def procesar_mensaje(self, mensaje: str, lead_id: int = None, oportunidad_id: int = None) -> Dict:
         """Procesar mensaje del usuario y retornar respuesta."""
+        # Reiniciar attrs de observabilidad por turno (trace/span padre se renuevan)
+        self._trace_id_actual = ""
+        self._span_id_padre_actual = None
+
         estado_inicial = AgentState(
             mensaje_usuario=mensaje,
             lead_id=lead_id,

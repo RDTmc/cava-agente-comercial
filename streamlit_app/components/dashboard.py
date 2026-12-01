@@ -512,3 +512,79 @@ def _render_proximas_acciones(db: CAVADatabase, pipeline: List[Dict]):
     except Exception as e:
         st.error(f"Error cargando proximas acciones: {e}")
 
+    # --- Panel de Observabilidad (logs de traza) ---
+    st.divider()
+    _render_logs_observabilidad()
+
+
+def _render_logs_observabilidad():
+    """Panel de observabilidad: muestra los últimos eventos de traza desde logs/agente.log."""
+    import os
+    import json
+
+    st.markdown(
+        '<span style="font-size:0.75rem;font-weight:600;color:#9ca3af;'
+        'letter-spacing:0.05em;">Observabilidad — Traces de Ejecución</span>',
+        unsafe_allow_html=True,
+    )
+    log_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "logs", "agente.log"
+    )
+
+    if not os.path.exists(log_path):
+        st.caption("Sin registros de observabilidad aún.")
+        return
+
+    try:
+        with open(log_path, "r", encoding="utf-8") as f:
+            lineas = f.readlines()
+    except Exception as e:
+        st.error(f"Error leyendo logs: {e}")
+        return
+
+    # Filtrar solo líneas con trace_id (eventos de observabilidad)
+    eventos = []
+    for l in reversed(lineas):
+        l = l.strip()
+        if l and '"trace_id"' in l and '"span_id"' in l and '"openinference"' in l:
+            try:
+                eventos.append(json.loads(l))
+            except Exception:
+                continue
+        if len(eventos) >= 20:
+            break
+
+    if not eventos:
+        st.caption("Sin eventos de observabilidad capturados.")
+        return
+
+    # Mostrar resumen de métricas
+    col1, col2, col3 = st.columns(3)
+    total_traces = len(set(e.get("trace_id", "") for e in eventos))
+    errores = sum(1 for e in eventos if not e.get("exito", True))
+    latencia_prom = round(
+        sum(e.get("duracion_ms", 0) for e in eventos) / len(eventos), 1
+    ) if eventos else 0
+    with col1:
+        st.metric("Traces", total_traces)
+    with col2:
+        st.metric("Errores", errores)
+    with col3:
+        st.metric("Latencia prom.", f"{latencia_prom} ms")
+
+    st.caption(f"Últimos {len(eventos)} eventos (más recientes primero).")
+
+    # Mostrar tabla simplificada
+    filas = []
+    for ev in eventos:
+        filas.append({
+            "Hora": ev.get("timestamp", "")[:19].replace("T", " "),
+            "Tipo": ev.get("openinference.span.kind", "?"),
+            "Nombre": ev.get("nombre", ""),
+            "Duración (ms)": ev.get("duracion_ms", 0),
+            "Trace ID": ev.get("trace_id", ""),
+            "Span ID": ev.get("span_id", ""),
+            "Éxito": "✅" if ev.get("exito", True) else "❌",
+        })
+    st.dataframe(filas, hide_index=True, use_container_width=True)
+
