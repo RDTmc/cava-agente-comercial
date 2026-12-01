@@ -480,7 +480,7 @@ def render_chat(agente: CAVAAgent):
         with col_trace:
             if st.button(
                 "Ver Trazas del Agente",
-                key="btn_export_traces",
+                key="btn_ver_traces",
                 help="Ver historial de ejecuciones y métricas del agente",
             ):
                 st.session_state["mostrar_traces"] = True

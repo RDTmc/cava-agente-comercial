@@ -40,7 +40,8 @@ from src.agent.memory.short_term import ShortTermMemory
 from src.agent.memory.long_term import LongTermMemory
 from src.tools import (
     consultar_lead, actualizar_crm, generar_propuesta,
-    validar_politica, notificar_cliente, buscar_casos
+    validar_politica, notificar_cliente, buscar_casos,
+    exportar_csv, importar_csv, calcular_score_lead
 )
 
 load_dotenv()
@@ -317,6 +318,9 @@ class CAVAAgent:
             "validar_politica": validar_politica,
             "notificar_cliente": notificar_cliente,
             "buscar_casos": buscar_casos,
+            "exportar_csv": exportar_csv,
+            "importar_csv": importar_csv,
+            "calcular_score_lead": calcular_score_lead,
         }
         
         for i, paso in enumerate(state.plan_actual):
@@ -688,6 +692,9 @@ HERRAMIENTAS:
             "validar_politica": validar_politica,
             "notificar_cliente": notificar_cliente,
             "buscar_casos": buscar_casos,
+            "exportar_csv": exportar_csv,
+            "importar_csv": importar_csv,
+            "calcular_score_lead": calcular_score_lead,
         }
 
         if herramienta in tools_map:
