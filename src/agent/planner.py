@@ -8,6 +8,7 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 from enum import Enum
 import json
+import re
 
 
 class TipoPaso(Enum):
@@ -24,6 +25,14 @@ class PrioridadPaso(Enum):
     MEDIA = 2
     ALTA = 3
     CRITICA = 4
+
+
+@dataclass
+class DecisionAgente:
+    """Decisión de qué sub-agente activar, con justificación."""
+    agente: str  # 'investigador', 'director_comercial', 'redactor', 'orquestador'
+    razon: str
+    confianza: float = 1.0  # 0.0 - 1.0
 
 
 @dataclass
@@ -320,3 +329,114 @@ class Planner:
                 "error": p.error
             } for p in plan.pasos]
         }, ensure_ascii=False, indent=2)
+
+    # ------------------------------------------------------------------
+    # DECISIÓN DE SUB-AGENTE BASADA EN REGLAS DE NEGOCIO
+    # ------------------------------------------------------------------
+
+    def decidir_agente(self, mensaje: str, contexto: Dict[str, Any] = None) -> DecisionAgente:
+        """
+        Decidir qué sub-agente activar basado en reglas de negocio.
+
+        Las reglas se evalúan de arriba hacia abajo y se detienen en la primera
+        que se cumple. Patrón adaptado de EXP 2 (TechStore planner).
+
+        Reglas (orden de prioridad):
+        1. Investigador: investigar, buscar, analizar, empresa, mercado, competencia, lead
+        2. Redactor: propuesta, redactar, email, documento, escribir
+        3. Director Comercial: pipeline, oportunidad, etapa, priorizar, gestionar, reactivar, frio, inactivo
+        4. Orquestador (default): cualquier otra consulta
+
+        Args:
+            mensaje: Texto del usuario (se normaliza a minúsculas).
+            contexto: Contexto adicional (oportunidad_id, lead_id, etc.)
+
+        Returns:
+            DecisionAgente con el agente, razón y confianza.
+        """
+        contexto = contexto or {}
+        msg = re.sub(r'\s+', ' ', mensaje.lower().strip())
+
+        # Regla 1: Director Comercial (alta prioridad) — reactivar, frío, inactivo
+        # Estas palabras son más específicas que "lead" del investigador, así que
+        # se evalúan primero para evitar falsos positivos.
+        palabras_director_alta = [
+            "reactiv", "frío", "frio", "inactivo",
+        ]
+        if any(p in msg for p in palabras_director_alta):
+            return DecisionAgente(
+                agente="director_comercial",
+                razon="Mensaje requiere reactivación o gestión de leads/clientes inactivos",
+                confianza=0.9
+            )
+
+        # Regla 2: Investigador — investigación de empresas, leads, mercado
+        palabras_investigador = [
+            "investig", "buscar", "analiz", "empresa", "mercado", "competencia",
+            "lead", "cliente potencial", "prospecto", "industria", "sector"
+        ]
+        if any(p in msg for p in palabras_investigador):
+            return DecisionAgente(
+                agente="investigador",
+                razon="Mensaje requiere investigación de empresa/lead/mercado",
+                confianza=0.85
+            )
+
+        # Regla 3: Redactor — propuestas, emails, documentos
+        palabras_redactor = [
+            "propuesta", "redact", "email", "documento", "escribir",
+            "plantilla", "borrador", "presentación"
+        ]
+        if any(p in msg for p in palabras_redactor):
+            return DecisionAgente(
+                agente="redactor",
+                razon="Mensaje requiere redacción de propuesta/documento/email",
+                confianza=0.85
+            )
+
+        # Regla 4: Director Comercial — pipeline, oportunidades, etapas, gestión
+        palabras_director = [
+            "pipeline", "oportunidad", "etapa", "prioriz", "gestion",
+            "seguimiento", "cerrar", "negociación", "valor", "probabilidad"
+        ]
+        if any(p in msg for p in palabras_director):
+            return DecisionAgente(
+                agente="director_comercial",
+                razon="Mensaje requiere gestión de pipeline u oportunidad",
+                confianza=0.85
+            )
+
+        # Regla 5 (default): Orquestador — consulta general o ambigua
+        return DecisionAgente(
+            agente="orquestador",
+            razon="Consulta general sin intención específica detectada",
+            confianza=0.5
+        )
+
+    def decidir_agente_desde_estado(self, estado: Dict[str, Any]) -> DecisionAgente:
+        """
+        Decidir agente basado en el estado del grafo (útil cuando ya hay contexto
+        de lead_id u oportunidad_id).
+
+        Si hay oportunidad_id activa y el mensaje no es claro, prefiere director_comercial.
+        Si hay lead_id y el mensaje no es claro, prefiere investigador.
+        """
+        mensaje = estado.get("mensaje_usuario", "")
+        lead_id = estado.get("lead_id")
+        oportunidad_id = estado.get("oportunidad_id")
+
+        decision = self.decidir_agente(mensaje, estado)
+
+        # Si el mensaje es ambiguo (orquestador por defecto) pero hay contexto,
+        # ajustar según el contexto disponible
+        if decision.agente == "orquestador" and decision.confianza < 0.6:
+            if oportunidad_id:
+                decision.agente = "director_comercial"
+                decision.razon = "Contexto de oportunidad activa → director comercial"
+                decision.confianza = 0.6
+            elif lead_id:
+                decision.agente = "investigador"
+                decision.razon = "Contexto de lead activo → investigador"
+                decision.confianza = 0.6
+
+        return decision

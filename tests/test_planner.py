@@ -77,5 +77,105 @@ class TestPlanner:
         assert "investigacion" in json_str.lower()
 
 
+class TestDecidirAgente:
+    """Tests para el planner basado en reglas de negocio (decidir_agente)."""
+
+    def test_decidir_investigador_por_palabra_investigar(self, planner):
+        d = planner.decidir_agente("investigar empresa TechFood")
+        assert d.agente == "investigador"
+        assert d.confianza >= 0.5
+        assert "investigación" in d.razon.lower()
+
+    def test_decidir_investigador_por_palabra_buscar(self, planner):
+        d = planner.decidir_agente("buscar información de clientes")
+        assert d.agente == "investigador"
+
+    def test_decidir_investigador_por_palabra_analizar(self, planner):
+        d = planner.decidir_agente("analizar mercado de lácteos")
+        assert d.agente == "investigador"
+
+    def test_decidir_investigador_por_palabra_empresa(self, planner):
+        d = planner.decidir_agente("información de empresa Agrícola Los Andes")
+        assert d.agente == "investigador"
+
+    def test_decidir_investigador_por_palabra_competencia(self, planner):
+        d = planner.decidir_agente("quiénes son la competencia")
+        assert d.agente == "investigador"
+
+    def test_decidir_redactor_por_palabra_propuesta(self, planner):
+        d = planner.decidir_agente("generar propuesta para oportunidad 1")
+        assert d.agente == "redactor"
+
+    def test_decidir_redactor_por_palabra_email(self, planner):
+        d = planner.decidir_agente("redactar email de seguimiento")
+        assert d.agente == "redactor"
+
+    def test_decidir_redactor_por_palabra_documento(self, planner):
+        d = planner.decidir_agente("escribir documento comercial")
+        assert d.agente == "redactor"
+
+    def test_decidir_director_por_palabra_pipeline(self, planner):
+        d = planner.decidir_agente("cómo va el pipeline hoy")
+        assert d.agente == "director_comercial"
+
+    def test_decidir_director_por_palabra_oportunidad(self, planner):
+        d = planner.decidir_agente("revisar oportunidades activas")
+        assert d.agente == "director_comercial"
+
+    def test_decidir_director_por_palabra_etapa(self, planner):
+        d = planner.decidir_agente("cambiar etapa de oportunidad a negociación")
+        assert d.agente == "director_comercial"
+
+    def test_decidir_director_por_palabra_reactivar(self, planner):
+        d = planner.decidir_agente("reactivar leads fríos")
+        assert d.agente == "director_comercial"
+
+    def test_decidir_director_por_palabra_inactivo(self, planner):
+        d = planner.decidir_agente("oportunidades sin movimiento 30 días")
+        assert d.agente == "director_comercial"
+
+    def test_decidir_orquestador_default(self, planner):
+        d = planner.decidir_agente("hola, ¿cómo estás?")
+        assert d.agente == "orquestador"
+        assert d.confianza < 0.7
+
+    def test_decidir_orquestador_consulta_general(self, planner):
+        d = planner.decidir_agente("cuál es el estado del sistema")
+        assert d.agente == "orquestador"
+
+    def test_decidir_agente_con_contexto_oportunidad(self, planner):
+        """Si hay oportunidad_id y mensaje ambiguo → director_comercial."""
+        d = planner.decidir_agente_desde_estado({
+            "mensaje_usuario": "qué hacer hoy",
+            "oportunidad_id": 1,
+        })
+        assert d.agente == "director_comercial"
+
+    def test_decidir_agente_con_contexto_lead(self, planner):
+        """Si hay lead_id y mensaje ambiguo → investigador."""
+        d = planner.decidir_agente_desde_estado({
+            "mensaje_usuario": "qué hacer hoy",
+            "lead_id": 1,
+        })
+        assert d.agente == "investigador"
+
+    def test_decidir_agente_prioridad_investigador_sobre_director(self, planner):
+        """Si hay palabras de investigador y director, investigador gana (regla 1 antes que 3)."""
+        d = planner.decidir_agente("investigar pipeline de oportunidades")
+        assert d.agente == "investigador"
+
+    def test_decidir_agente_prioridad_redactor_sobre_director(self, planner):
+        """Si hay palabras de redactor y director, redactor gana (regla 2 antes que 3)."""
+        d = planner.decidir_agente("redactar propuesta de oportunidad")
+        assert d.agente == "redactor"
+
+    def test_decision_agente_tiene_campos(self, planner):
+        d = planner.decidir_agente("investigar empresa")
+        assert hasattr(d, "agente")
+        assert hasattr(d, "razon")
+        assert hasattr(d, "confianza")
+        assert 0.0 <= d.confianza <= 1.0
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

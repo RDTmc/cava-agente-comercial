@@ -35,7 +35,7 @@ from config.settings import (
 
 from src.rag.database import get_db, CAVADatabase
 from src.rag.embeddings import get_embeddings
-from src.agent.planner import Planner, PlanStep
+from src.agent.planner import Planner, PlanStep, DecisionAgente
 from src.agent.memory.short_term import ShortTermMemory
 from src.agent.memory.long_term import LongTermMemory
 from src.tools import (
@@ -256,28 +256,52 @@ class CAVAAgent:
         if state.plan_actual:
             return state
         
-        # Detectar intención simple desde mensaje
-        msg = state.mensaje_usuario.lower()
-        lead_id = state.lead_id
-        oportunidad_id = state.oportunidad_id
+        # Decidir agente usando reglas de negocio (reemplaza string matching frágil)
+        decision = self.planner.decidir_agente_desde_estado({
+            "mensaje_usuario": state.mensaje_usuario,
+            "lead_id": state.lead_id,
+            "oportunidad_id": state.oportunidad_id,
+        })
         
-        if "investig" in msg or "buscar" in msg or "analiz" in msg:
-            if lead_id:
-                state.plan_actual = self.planner.crear_plan_investigacion_lead(lead_id).pasos
-            elif oportunidad_id:
-                state.plan_actual = self.planner.crear_plan_investigacion_lead(oportunidad_id).pasos
-        elif "propuesta" in msg or "redact" in msg or "email" in msg:
-            if oportunidad_id:
-                state.plan_actual = self.planner.crear_plan_propuesta_comercial(oportunidad_id).pasos
-        elif "pipeline" in msg or "oportunidad" in msg or "etapa" in msg:
+        agente = decision.agente
+        razon = decision.razon
+        
+        # Construir plan según el agente decidido
+        if agente == "investigador":
+            if state.lead_id:
+                state.plan_actual = self.planner.crear_plan_investigacion_lead(state.lead_id).pasos
+            elif state.oportunidad_id:
+                state.plan_actual = self.planner.crear_plan_investigacion_lead(state.oportunidad_id).pasos
+            else:
+                # Sin ID específico, plan de investigación general
+                state.plan_actual = [PlanStep(
+                    tipo=TipoPaso.INVESTIGACION,
+                    agente="investigador",
+                    descripcion=f"Investigar: {state.mensaje_usuario}",
+                    argumentos={"consulta": state.mensaje_usuario},
+                    prioridad=PrioridadPaso.ALTA
+                )]
+        elif agente == "redactor":
+            if state.oportunidad_id:
+                state.plan_actual = self.planner.crear_plan_propuesta_comercial(state.oportunidad_id).pasos
+            else:
+                state.plan_actual = [PlanStep(
+                    tipo=TipoPaso.REDACCION,
+                    agente="redactor",
+                    descripcion=f"Redactar: {state.mensaje_usuario}",
+                    argumentos={"consulta": state.mensaje_usuario},
+                    prioridad=PrioridadPaso.ALTA
+                )]
+        elif agente == "director_comercial":
             state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
-        elif "reactiv" in msg or "frio" in msg:
-            state.plan_actual = self.planner.crear_plan_reactivacion_leads_frios().pasos
         else:
-            # Default: director comercial decide
+            # Orquestador: plan por defecto de gestión de pipeline
             state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
         
         state.paso_actual_idx = 0
+        state.historial_mensajes.append(
+            AIMessage(content=f"[PLANNER] Decisión: {agente} — {razon} (confianza: {decision.confianza})")
+        )
         return state
 
     def _nodo_ejecutar_plan_completo(self, state: AgentState) -> AgentState:
@@ -462,23 +486,54 @@ class CAVAAgent:
         return state
 
     def _crear_plan_desde_intencion(self, respuesta: str, state: AgentState):
-        """Crear plan usando el planner basado en intención detectada."""
-        resp_lower = respuesta.lower()
-        lead_id = state.lead_id
-        oportunidad_id = state.oportunidad_id
+        """Crear plan usando el planner basado en reglas de negocio."""
+        # Si ya hay plan, no recrear
+        if state.plan_actual:
+            return
 
-        if "investig" in resp_lower or "buscar" in resp_lower or "analiz" in resp_lower:
-            if lead_id:
-                state.plan_actual = self.planner.crear_plan_investigacion_lead(lead_id).pasos
-            elif oportunidad_id:
-                state.plan_actual = self.planner.crear_plan_investigacion_lead(oportunidad_id).pasos
-        elif "propuesta" in resp_lower or "redact" in resp_lower or "email" in resp_lower:
-            if oportunidad_id:
-                state.plan_actual = self.planner.crear_plan_propuesta_comercial(oportunidad_id).pasos
-        elif "pipeline" in resp_lower or "oportunidad" in resp_lower or "etapa" in resp_lower:
+        # Decidir agente usando reglas de negocio (reemplaza string matching frágil)
+        decision = self.planner.decidir_agente_desde_estado({
+            "mensaje_usuario": respuesta,
+            "lead_id": state.lead_id,
+            "oportunidad_id": state.oportunidad_id,
+        })
+
+        agente = decision.agente
+        razon = decision.razon
+
+        if agente == "investigador":
+            if state.lead_id:
+                state.plan_actual = self.planner.crear_plan_investigacion_lead(state.lead_id).pasos
+            elif state.oportunidad_id:
+                state.plan_actual = self.planner.crear_plan_investigacion_lead(state.oportunidad_id).pasos
+            else:
+                state.plan_actual = [PlanStep(
+                    tipo=TipoPaso.INVESTIGACION,
+                    agente="investigador",
+                    descripcion=f"Investigar: {respuesta}",
+                    argumentos={"consulta": respuesta},
+                    prioridad=PrioridadPaso.ALTA
+                )]
+        elif agente == "redactor":
+            if state.oportunidad_id:
+                state.plan_actual = self.planner.crear_plan_propuesta_comercial(state.oportunidad_id).pasos
+            else:
+                state.plan_actual = [PlanStep(
+                    tipo=TipoPaso.REDACCION,
+                    agente="redactor",
+                    descripcion=f"Redactar: {respuesta}",
+                    argumentos={"consulta": respuesta},
+                    prioridad=PrioridadPaso.ALTA
+                )]
+        elif agente == "director_comercial":
             state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
-        elif "reactiv" in resp_lower or "frio" in resp_lower:
-            state.plan_actual = self.planner.crear_plan_reactivacion_leads_frios().pasos
+        else:
+            state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
+
+        state.paso_actual_idx = 0
+        state.historial_mensajes.append(
+            AIMessage(content=f"[PLANNER] Decisión: {agente} — {razon} (confianza: {decision.confianza})")
+        )
 
     def _nodo_investigador(self, state: AgentState) -> AgentState:
         """Agente Investigador: investiga empresas, mercado, competencia."""
