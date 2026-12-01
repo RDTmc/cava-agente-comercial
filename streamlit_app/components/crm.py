@@ -17,27 +17,28 @@ def _norm_text(s: str) -> str:
     return s.lower()
 
 
-# Buscador en vivo: se inyecta en el DOM padre (mismo origen) y filtra las
-# cards client-side. Sin Enter, sin tildes, con sugerencias al escribir.
-_SEARCH_JS = """
-<!DOCTYPE html>
+# Buscador en vivo: plantilla parametrizable (se inyecta en el DOM padre) y
+# filtra las filas client-side. Sin Enter, sin tildes, con sugerencias y botón
+# de limpiar. Se reutiliza en Empresas, Contactos, Oportunidades y Documentos.
+_SEARCH_JS_TEMPLATE = """<!DOCTYPE html>
 <html><body>
 <script>
 (function () {
   const pdoc = window.parent.document;
-  const root = pdoc.getElementById('crm-search-root');
+  const root = pdoc.getElementById('{ROOT_ID}');
   if (!root || root.dataset.init === '1') return;
   root.dataset.init = '1';
 
-  const cards = [...pdoc.querySelectorAll('.crm-card')];
-  if (!cards.length) return;
   const norm = s => (s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-  const names = [...new Set(cards.map(c => c.dataset.name || ''))].filter(Boolean);
+  // Filas consultadas en vivo: el iframe puede cargar antes de que Streamlit
+  // termine de renderizar las filas, así que nunca se asume un snapshot único.
+  const getCards = () => [...pdoc.querySelectorAll('{ROW_CLASS}')];
+  const getNames = () => [...new Set(getCards().map(c => c.dataset.name || ''))].filter(Boolean);
 
   root.innerHTML = `
     <div style="position:relative;max-width:504px;margin:0 0 12px 0;">
       <div style="display:flex;gap:8px;align-items:center;">
-        <input id="crm-q" type="text" placeholder="Buscar por nombre, industria o ciudad…"
+        <input id="crm-q" type="text" placeholder="{PLACEHOLDER}"
           style="flex:1;box-sizing:border-box;background:#121826;color:#e8eaf2;
           border:1px solid #2a3446;border-radius:6px;padding:9px 12px;
           font-size:0.875rem;font-family:inherit;outline:none;" autocomplete="off" />
@@ -63,6 +64,7 @@ _SEARCH_JS = """
   const empty = root.querySelector('.crm-empty');
 
   function apply(q) {
+    const cards = getCards();
     const nq = norm(q);
     let vis = 0;
     cards.forEach(c => {
@@ -70,13 +72,13 @@ _SEARCH_JS = """
       c.style.display = ok ? '' : 'none';
       if (ok) vis++;
     });
-    count.textContent = nq ? (vis + ' de ' + cards.length + ' empresas') : (cards.length + ' empresas');
+    count.textContent = nq ? (vis + ' de ' + cards.length + ' {LABEL_PLURAL}') : (cards.length + ' {LABEL_PLURAL}');
     empty.style.display = (nq && vis === 0) ? 'block' : 'none';
     clearBtn.style.display = nq ? 'flex' : 'none';
   }
 
   clearBtn.addEventListener('mousedown', (e) => {
-    e.preventDefault(); // evita perder el foco del input
+    e.preventDefault();
     input.value = '';
     apply('');
     dd.style.display = 'none';
@@ -89,11 +91,11 @@ _SEARCH_JS = """
     const nq = norm(q);
     dd.innerHTML = '';
     if (q) {
-      const matches = names.filter(n => norm(n).includes(nq)).slice(0, 8);
+      const matches = getNames().filter(n => norm(n).includes(nq)).slice(0, 8);
       matches.forEach(n => {
         const item = pdoc.createElement('div');
         item.textContent = n;
-        item.style.cssText = 'padding:8px 12px;font-size:0.8125rem;color:#e8eaf2;cursor:pointer;';
+        item.style.cssText = 'padding:8px 12px;font-size:0.8125rem;color:#e8eaf2;cursor:pointer;' ;
         item.addEventListener('mouseenter', () => { item.style.background = '#1c2436'; });
         item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
         item.addEventListener('mousedown', (e) => {
@@ -114,11 +116,28 @@ _SEARCH_JS = """
     if (input.value) input.dispatchEvent(new Event('input'));
   });
 
-  apply('');
+  // Reintentar mientras las filas terminan de renderizarse (máx. ~5s)
+  let tries = 0;
+  const init = () => {
+    apply('');
+    if (getCards().length === 0 && tries < 20) { tries++; setTimeout(init, 250); }
+  };
+  init();
 })();
 </script>
-</body></html>
-"""
+</body></html>"""
+
+
+def _search_js(root_id: str, row_class: str, label_singular: str, label_plural: str, placeholder: str) -> str:
+    """Generar JS del buscador en vivo con los parámetros de la pestaña."""
+    return (
+        _SEARCH_JS_TEMPLATE
+        .replace("{ROOT_ID}", root_id)
+        .replace("{ROW_CLASS}", row_class)
+        .replace("{LABEL_SINGULAR}", label_singular)
+        .replace("{LABEL_PLURAL}", label_plural)
+        .replace("{PLACEHOLDER}", placeholder)
+    )
 
 
 def render_explorar_crm(db: CAVADatabase):
@@ -233,7 +252,7 @@ def render_explorar_crm(db: CAVADatabase):
             # Buscador en vivo: filtra mientras se escribe (sin Enter), ignora
             # tildes/mayúsculas y muestra sugerencias de nombres. Todo corre
             # en el navegador (client-side) sobre las cards ya renderizadas.
-            components.html(_SEARCH_JS, height=0, scrolling=False)
+            components.html(_search_js("crm-search-root", ".crm-card", "empresa", "empresas", "Buscar por nombre, industria o ciudad…"), height=0, scrolling=False)
 
     with tab2:
         try:
@@ -262,10 +281,6 @@ def render_explorar_crm(db: CAVADatabase):
         if not contactos:
             st.info("Sin contactos registrados.")
         else:
-            st.markdown(
-                f'<div style="font-size:0.75rem;color:#6b7280;margin-bottom:8px;">{len(contactos)} contactos</div>',
-                unsafe_allow_html=True,
-            )
             for c in contactos:
                 cid = c.get("id", "—")
                 nombre = c.get("nombre", "—")
@@ -278,8 +293,9 @@ def render_explorar_crm(db: CAVADatabase):
                     'padding:1px 8px;font-size:0.7rem;font-weight:600;">Decisor</span>'
                     if es_decisor else ""
                 )
+                searchable = _norm_text(f"{nombre} {cargo} {empresa}")
                 st.markdown(
-                    f'<div class="crm-row" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #2a3446;background:#121826;">'
+                    f'<div class="crm-row-contactos" data-search="{searchable}" data-name="{nombre}" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #2a3446;background:#121826;">'
                     f'<div style="font-weight:700;font-size:0.875rem;color:#e8eaf2;">{nombre}</div>'
                     f'<div style="font-size:0.8125rem;color:#9ca3af;">{cargo}</div>'
                     f'<div style="font-size:0.8125rem;color:#a5a9b8;">{empresa}</div>'
@@ -290,6 +306,10 @@ def render_explorar_crm(db: CAVADatabase):
                 )
                 with st.expander(f"Detalle #{cid}", expanded=False):
                     st.json({k: v for k, v in c.items() if k != "_vp"})
+
+            # Buscador en vivo para contactos (después de las filas, igual que Empresas)
+            st.markdown('<div id="crm-search-contactos"></div>', unsafe_allow_html=True)
+            components.html(_search_js("crm-search-contactos", ".crm-row-contactos", "contacto", "contactos", "Buscar por nombre, cargo o empresa…"), height=0, scrolling=False)
 
     with tab3:
         try:
@@ -363,8 +383,9 @@ def render_explorar_crm(db: CAVADatabase):
                 vp = float(opp.get("_vp", 0))
                 prob = float(opp.get("probabilidad", 0) or 0)
                 fecha = opp.get("fecha_cierre_estimada", "—") or "—"
+                searchable = _norm_text(f"{empresa} {etapa}")
                 filas.append(
-                    f'<div class="crm-row" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #2a3446;background:#121826;">'
+                    f'<div class="crm-row-oportunidades" data-search="{searchable}" data-name="{empresa} - {etapa}" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #2a3446;background:#121826;">'
                     f'<div style="font-weight:700;font-size:0.875rem;color:#e8eaf2;">#{oid} {empresa}</div>'
                     f'{_badge_etapa(etapa)}'
                     f'<div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:0.8125rem;color:#9ca3af;">'
@@ -375,8 +396,11 @@ def render_explorar_crm(db: CAVADatabase):
                     f'</div>'
                 )
 
+            # Buscador en vivo para oportunidades
+            st.markdown('<div id="crm-search-oportunidades"></div>', unsafe_allow_html=True)
+            components.html(_search_js("crm-search-oportunidades", ".crm-row-oportunidades", "oportunidad", "oportunidades", "Buscar por empresa o etapa…"), height=0, scrolling=False)
+
             st.markdown(
-                f'<div style="font-size:0.75rem;color:#6b7280;margin-bottom:8px;">{len(pipeline)} oportunidades</div>'
                 '<div style="display:flex;flex-direction:column;gap:0;">' + "".join(filas) + "</div>",
                 unsafe_allow_html=True,
             )
@@ -395,10 +419,6 @@ def render_explorar_crm(db: CAVADatabase):
         if not documentos:
             st.info("Sin documentos de conocimiento registrados.")
         else:
-            st.markdown(
-                f'<div style="font-size:0.75rem;color:#6b7280;margin-bottom:8px;">{len(documentos)} documentos</div>',
-                unsafe_allow_html=True,
-            )
             for d in documentos:
                 did = d.get("id", "—")
                 titulo = d.get("titulo", "—")
@@ -406,8 +426,9 @@ def render_explorar_crm(db: CAVADatabase):
                 fecha = d.get("fecha_creacion", "—") or "—"
                 if hasattr(fecha, "strftime"):
                     fecha = fecha.strftime("%Y-%m-%d")
+                searchable = _norm_text(f"{titulo} {categoria}")
                 st.markdown(
-                    f'<div class="crm-row" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #2a3446;background:#121826;">'
+                    f'<div class="crm-row-documentos" data-search="{searchable}" data-name="{titulo}" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #2a3446;background:#121826;">'
                     f'<div style="font-weight:700;font-size:0.875rem;color:#e8eaf2;">{titulo}</div>'
                     f'<div style="font-size:0.8125rem;color:#9ca3af;">{categoria}</div>'
                     f'<div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:0.8125rem;color:#a5a9b8;">'
@@ -418,3 +439,7 @@ def render_explorar_crm(db: CAVADatabase):
                 )
                 with st.expander(f"Detalle #{did}", expanded=False):
                     st.json(d)
+
+            # Buscador en vivo para documentos (después de las filas, igual que Empresas)
+            st.markdown('<div id="crm-search-documentos"></div>', unsafe_allow_html=True)
+            components.html(_search_js("crm-search-documentos", ".crm-row-documentos", "documento", "documentos", "Buscar por título o categoría…"), height=0, scrolling=False)
