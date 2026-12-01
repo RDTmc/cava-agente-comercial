@@ -35,7 +35,7 @@ from config.settings import (
 
 from src.rag.database import get_db, CAVADatabase
 from src.rag.embeddings import get_embeddings
-from src.agent.planner import Planner, PlanStep, DecisionAgente
+from src.agent.planner import Planner, PlanStep, TipoPaso, DecisionAgente
 from src.agent.memory.short_term import ShortTermMemory
 from src.agent.memory.long_term import LongTermMemory
 from src.tools import (
