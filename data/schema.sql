@@ -273,3 +273,63 @@ CAVA Estudio',
 > "{{testimonio}}"
 > — {{contacto_testimonio}}, {{cargo_testimonio}}',
 '{"cliente": "string", "proyecto_titulo": "string", "cliente_descripcion": "string", "reto": "string", "solucion": "string", "resultados": "string", "testimonio": "string", "contacto_testimonio": "string", "cargo_testimonio": "string"}');
+
+-- ============================================================
+-- TABLA DE POLÍTICAS COMERCIALES DE CAVA
+-- Reglas oficiales de negocio: descuentos, scoring ICP, umbrales
+-- ============================================================
+CREATE SEQUENCE IF NOT EXISTS seq_politicas_comerciales START 1;
+
+CREATE TABLE IF NOT EXISTS politicas_comerciales (
+    id BIGINT PRIMARY KEY DEFAULT nextval('seq_politicas_comerciales'),
+    categoria VARCHAR NOT NULL,
+    clave VARCHAR NOT NULL,
+    valor VARCHAR NOT NULL,
+    descripcion VARCHAR,
+    activa BOOLEAN DEFAULT TRUE,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_actualizacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(categoria, clave)
+);
+
+CREATE INDEX IF NOT EXISTS idx_politicas_comerciales_categoria
+ON politicas_comerciales (categoria, activa);
+
+-- ============================================================
+-- DATOS SEMILLA: POLÍTICAS COMERCIALES DE CAVA
+-- ============================================================
+
+-- Descuentos
+INSERT INTO politicas_comerciales (categoria, clave, valor, descripcion) VALUES
+('descuento', 'max_descuento_sin_aprobacion', '10', 'Descuento máximo % sin aprobación de gerencia'),
+('descuento', 'max_descuento_con_aprobacion', '25', 'Descuento máximo % con aprobación de gerencia'),
+('descuento', 'max_cuotas_sin_aprobacion', '6', 'Cuotas máximas sin aprobación'),
+('descuento', 'monto_minimo_branding', '8000000', 'Monto mínimo CLP para proyecto branding'),
+('descuento', 'monto_minimo_packaging', '5000000', 'Monto mínimo CLP para proyecto packaging'),
+('descuento', 'monto_minimo_brand_starter', '5000000', 'Monto mínimo CLP para proyecto brand_starter');
+
+-- Scoring ICP (Ideal Customer Profile)
+INSERT INTO politicas_comerciales (categoria, clave, valor, descripcion) VALUES
+('scoring_icp', 'bonus_tamaño_pequeña', '0', 'Bonus score para empresa tamaño pequeña'),
+('scoring_icp', 'bonus_tamaño_mediana', '10', 'Bonus score para empresa tamaño mediana'),
+('scoring_icp', 'bonus_tamaño_grande', '20', 'Bonus score para empresa tamaño grande'),
+('scoring_icp', 'bonus_industria_packaging', '15', 'Bonus score para industria packaging'),
+('scoring_icp', 'bonus_industria_foodtech', '10', 'Bonus score para industria foodtech'),
+('scoring_icp', 'bonus_industria_agroindustria', '10', 'Bonus score para industria agroindustria'),
+('scoring_icp', 'bonus_fuente_referido', '10', 'Bonus score para leads por referido'),
+('scoring_icp', 'bonus_fuente_evento', '5', 'Bonus score para leads por evento'),
+('scoring_icp', 'bonus_oportunidad_activa', '5', 'Bonus score por oportunidad activa'),
+('scoring_icp', 'bonus_etapa_propuesta', '9', 'Bonus score por etapa propuesta (3 etapas x 3)'),
+('scoring_icp', 'bonus_etapa_negociacion', '15', 'Bonus score por etapa negociacion (5 etapas x 3)'),
+('scoring_icp', 'bonus_valor_mayor_50m', '15', 'Bonus score si valor estimado > 50.000.000 CLP'),
+('scoring_icp', 'bonus_valor_mayor_15m', '10', 'Bonus score si valor estimado > 15.000.000 CLP'),
+('scoring_icp', 'score_prioridad_alta', '70', 'Score mínimo para prioridad ALTA'),
+('scoring_icp', 'score_prioridad_media', '40', 'Score mínimo para prioridad MEDIA');
+
+-- Umbrales de autonomía (Green/Yellow/Red)
+INSERT INTO politicas_comerciales (categoria, clave, valor, descripcion) VALUES
+('umbral_prioridad', 'alto_valor', '50000000', 'Monto CLP para considerar oportunidad de alto valor'),
+('umbral_prioridad', 'dias_lead_frio', '30', 'Días de inactividad para considerar lead frío'),
+('etapa_autonomia', 'cambiar_etapa', 'AMARILLO', 'Nivel de autonomía para cambiar etapa de oportunidad'),
+('etapa_autonomia', 'cambiar_valor_20pct', 'AMARILLO', 'Nivel de autonomía para cambiar valor > 20%'),
+('etapa_autonomia', 'marcar_cliente', 'ROJO', 'Nivel de autonomía para marcar empresa como cliente');

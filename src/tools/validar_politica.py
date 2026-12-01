@@ -44,6 +44,42 @@ def validar_politica(
     return validadores[tipo_validacion](db, datos)
 
 
+def _obtener_politicas_descuento(db: CAVADatabase) -> Dict:
+    """Obtener políticas de descuento desde la tabla politicas_comerciales."""
+    try:
+        filas = db.conn.execute("""
+            SELECT clave, valor FROM politicas_comerciales
+            WHERE categoria = 'descuento' AND activa = TRUE
+        """).fetchall()
+        cols = [desc[0] for desc in db.conn.description]
+        politicas = {f[0]: f[1] for f in filas}
+    except Exception:
+        politicas = {}
+
+    # Valores por defecto si no hay en BD
+    return {
+        "max_descuento_sin_aprobacion": int(politicas.get("max_descuento_sin_aprobacion", 10)),
+        "max_descuento_con_aprobacion": int(politicas.get("max_descuento_con_aprobacion", 25)),
+        "max_cuotas_sin_aprobacion": int(politicas.get("max_cuotas_sin_aprobacion", 6)),
+        "requiere_aprobacion_gerencia": True,
+        "cuentas_clave_excepcion": True
+    }
+
+
+def _obtener_politica_valor(db: CAVADatabase, categoria: str, clave: str, default: Any = None) -> Any:
+    """Obtener el valor de una política específica de la tabla politicas_comerciales."""
+    try:
+        fila = db.conn.execute("""
+            SELECT valor FROM politicas_comerciales
+            WHERE categoria = ? AND clave = ? AND activa = TRUE
+        """, [categoria, clave]).fetchone()
+        if fila:
+            return fila[0]
+    except Exception:
+        pass
+    return default
+
+
 def _validar_propuesta(db: CAVADatabase, datos: Dict) -> Dict:
     """Validar propuesta comercial completa."""
     advertencias = []
@@ -66,15 +102,20 @@ def _validar_propuesta(db: CAVADatabase, datos: Dict) -> Dict:
             advertencias.append(f"Descuento {desc}% cercano al límite de aprobación")
 
     # 2. Validar monto mínimo por tipo de proyecto
-    minimos = {"branding": 8_000_000, "packaging": 5_000_000, "brand_starter": 5_000_000}
+    minimos = {
+        "branding": int(_obtener_politica_valor(db, "descuento", "monto_minimo_branding", 8_000_000)),
+        "packaging": int(_obtener_politica_valor(db, "descuento", "monto_minimo_packaging", 5_000_000)),
+        "brand_starter": int(_obtener_politica_valor(db, "descuento", "monto_minimo_brand_starter", 5_000_000))
+    }
     tipo = datos.get("tipo_proyecto", "branding")
     if monto < minimos.get(tipo, 5_000_000):
         advertencias.append(f"Monto ${monto:,.0f} bajo mínimo sugerido para {tipo} (${minimos[tipo]:,.0f})")
 
     # 3. Validar términos de pago
     cuotas = datos.get("cuotas", 3)
-    if cuotas > politicas.get("max_cuotas_sin_aprobacion", 6):
-        errores.append(f"Cuotas ({cuotas}) excede máximo sin aprobación ({politicas['max_cuotas_sin_aprobacion']})")
+    max_cuotas = int(politicas.get("max_cuotas_sin_aprobacion", 6))
+    if cuotas > max_cuotas:
+        errores.append(f"Cuotas ({cuotas}) excede máximo sin aprobación ({max_cuotas})")
 
     # 4. Validar vigencia
     vigencia_dias = datos.get("vigencia_dias", 30)
@@ -195,7 +236,7 @@ def _validar_contrato(db: CAVADatabase, datos: Dict) -> Dict:
     resultados = []
     for validador in ["propuesta", "terminos", "alcance"]:
         if validador in datos:
-            resultados.append(validar_politica(db, validador, datos[validador]))
+            resultados.append(validar_politica.func(db, validador, datos[validador]))
 
     todos_errores = [e for r in resultados for e in r.get("errores", [])]
     todas_advertencias = [w for r in resultados for w in r.get("advertencias", [])]
@@ -205,16 +246,4 @@ def _validar_contrato(db: CAVADatabase, datos: Dict) -> Dict:
         "advertencias": todas_advertencias,
         "errores": todos_errores,
         "sub_validaciones": resultados
-    }
-
-
-def _obtener_politicas_descuento(db: CAVADatabase) -> Dict:
-    """Obtener políticas de descuento desde BD (tabla documentos_conocimiento categoria='politica')."""
-    # Por ahora hardcoded, en producción leer de BD
-    return {
-        "max_descuento_sin_aprobacion": 10,
-        "max_descuento_con_aprobacion": 25,
-        "max_cuotas_sin_aprobacion": 6,
-        "requiere_aprobacion_gerencia": True,
-        "cuentas_clave_excepcion": True
     }

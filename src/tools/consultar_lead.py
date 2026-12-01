@@ -6,6 +6,7 @@ Obtiene información completa de una empresa, contactos y oportunidades asociada
 from typing import Dict, Any, Optional, List
 from langchain_core.tools import tool
 from src.rag.database import CAVADatabase
+from src.tools.calcular_score_lead import calcular_score_lead
 
 
 @tool
@@ -27,7 +28,8 @@ def consultar_lead(
 
     SALIDA:
         Dict con empresa, contactos, oportunidades, actividades_recientes,
-        historial_cliente, devoluciones_previas_90d, prioridad_score y resumen.
+        historial_cliente, devoluciones_previas_90d, prioridad_score (score ICP oficial)
+        y resumen.
 
     REGLA QUE ACTIVA: Siempre que se necesite información de un lead/empresa.
     """
@@ -83,8 +85,8 @@ def consultar_lead(
     actividades.sort(key=lambda x: x["fecha_actividad"], reverse=True)
     actividades = actividades[:10]
 
-    # Calcular score de prioridad
-    prioridad_score = _calcular_prioridad(empresa, oportunidades)
+    # Calcular score ICP oficial usando reglas de politicas_comerciales
+    score_resultado = calcular_score_lead.func(db, empresa_id=eid)
 
     # Historial del cliente (memoria episódica relacionada con esta empresa)
     # TODO: Poblar desde memoria_episodica filtrando por empresa_id en entrada/salida
@@ -98,56 +100,20 @@ def consultar_lead(
         "actividades_recientes": actividades,
         "historial_cliente": historial_cliente,
         "devoluciones_previas_90d": devoluciones_previas_90d,
-        "prioridad_score": prioridad_score,
-        "resumen": _generar_resumen(empresa, contactos, oportunidades)
+        "prioridad_score": score_resultado,
+        "resumen": _generar_resumen(empresa, contactos, oportunidades, score_resultado)
     }
 
 
-def _calcular_prioridad(empresa: Dict, oportunidades: List[Dict]) -> Dict:
-    """Calcular score de prioridad comercial."""
-    score = empresa.get("score_calidad", 50)
-
-    # Ajustar por tamaño
-    tamaño_bonus = {"pequeña": 0, "mediana": 10, "grande": 20}
-    score += tamaño_bonus.get(empresa.get("tamaño", ""), 0)
-
-    # Ajustar por oportunidades activas
-    opp_activas = [o for o in oportunidades if o["etapa"] not in ("cerrado_ganado", "cerrado_perdido")]
-    if opp_activas:
-        max_valor = max(o["valor_estimado"] for o in opp_activas)
-        if max_valor > 50_000_000:
-            score += 15
-        elif max_valor > 15_000_000:
-            score += 10
-        else:
-            score += 5
-
-        # Etapa más avanzada
-        etapa_orden = {"nuevo": 1, "contactado": 2, "reunion": 3, "propuesta": 4, "negociacion": 5}
-        max_etapa = max(etapa_orden.get(o["etapa"], 0) for o in opp_activas)
-        score += max_etapa * 3
-
-    return {
-        "score_total": min(score, 100),
-        "nivel": "ALTA" if score >= 70 else "MEDIA" if score >= 40 else "BAJA",
-        "factores": {
-            "score_base": empresa.get("score_calidad", 50),
-            "bonus_tamaño": tamaño_bonus.get(empresa.get("tamaño", ""), 0),
-            "bonus_oportunidades": len(opp_activas) * 5,
-            "bonus_etapa": max_etapa * 3 if opp_activas else 0
-        }
-    }
-
-
-def _generar_resumen(empresa: Dict, contactos: List, oportunidades: List) -> str:
+def _generar_resumen(empresa: Dict, contactos: List, oportunidades: List, score_resultado: Dict) -> str:
     """Generar resumen textual para el agente."""
     decisores = [c for c in contactos if c.get("es_decisor")]
-    opp_activas = [o for o in oportunidades if o["etapa"] not in ("cerrado_ganado", "cerrado_perdido")]
+    opp_activas = [o for o in oportunidades if o.get("etapa") not in ("cerrado_ganado", "cerrado_perdido")]
 
     return (
         f"{empresa['nombre']} ({empresa['industria']}, {empresa['tamaño']}, {empresa['region']}) | "
-        f"Score: {empresa.get('score_calidad', 0)} | "
+        f"Score ICP: {score_resultado.get('score_total', 0)} ({score_resultado.get('nivel', 'BAJA')}) | "
         f"Contactos: {len(contactos)} ({len(decisores)} decisores) | "
         f"Oportunidades activas: {len(opp_activas)} | "
-        f"Valor pipeline: ${sum(o['valor_estimado'] for o in opp_activas):,.0f}"
+        f"Valor pipeline: ${sum(float(o.get('valor_estimado') or 0) for o in opp_activas):,.0f}"
     )
