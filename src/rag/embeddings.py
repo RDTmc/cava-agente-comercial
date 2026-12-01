@@ -62,10 +62,22 @@ class EmbeddingsManager:
         return self.codificar(texto)[0]
 
     def similitud_coseno(self, vec1: List[float], vec2: List[float]) -> float:
-        """Calcular similitud coseno entre dos vectores (0 a 1)."""
-        a = np.array(vec1)
-        b = np.array(vec2)
-        return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
+        """Calcular similitud coseno entre dos vectores (0 a 1).
+
+        Maneja vectores vacíos y normas cero devolviendo 0.0 en lugar de
+        lanzar excepción o dividir por cero.
+        """
+        if not vec1 or not vec2:
+            return 0.0
+        a = np.array(vec1, dtype=float)
+        b = np.array(vec2, dtype=float)
+        if a.shape != b.shape:
+            return 0.0
+        norma_a = float(np.linalg.norm(a))
+        norma_b = float(np.linalg.norm(b))
+        if norma_a == 0.0 or norma_b == 0.0:
+            return 0.0
+        return float(np.dot(a, b) / (norma_a * norma_b))
 
 
 # Instancia global singleton
