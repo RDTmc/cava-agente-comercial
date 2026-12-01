@@ -398,6 +398,58 @@ def _render_contexto(agente):
                 st.session_state["ejemplo_seleccionado"] = ej
                 st.rerun()
 
+        st.divider()
+        st.caption("Herramientas")
+        if st.session_state.chat_history:
+            if st.button("Ver Trazas del Agente", key="btn_ver_traces_sidebar", use_container_width=True, help="Ver historial de ejecuciones y métricas del agente"):
+                st.session_state["mostrar_traces"] = True
+            if st.session_state.get("mostrar_traces", False):
+                if st.button("Ocultar Trazas", key="btn_ocultar_traces_sidebar", use_container_width=True):
+                    st.session_state["mostrar_traces"] = False
+                    st.rerun()
+                # Mostrar trazas directamente en el sidebar
+                try:
+                    stats = agente.obtener_estadisticas()
+                    total_ejec = sum(s.get("total_ejecuciones", 0) for s in stats.values())
+                    total_exito = sum(s.get("tasa_exito", 0) * s.get("total_ejecuciones", 0) for s in stats.values())
+                    tasa_global = (total_exito / total_ejec * 100) if total_ejec > 0 else 0
+                    
+                    st.markdown(
+                        '<span style="font-size:0.6875rem;color:#9ca3af;margin-top:8px;">'
+                        'Trazas de Ejecución</span>',
+                        unsafe_allow_html=True,
+                    )
+                    
+                    cols = st.columns(3)
+                    with cols[0]:
+                        st.caption("Total Ejecuciones")
+                        st.write(total_ejec)
+                    with cols[1]:
+                        st.caption("Tasa Éxito Global")
+                        st.write(f"{tasa_global:.1f}%")
+                    with cols[2]:
+                        total_tokens = sum(s.get("total_tokens_entrada", 0) + s.get("total_tokens_salida", 0) for s in stats.values())
+                        st.caption("Tokens Totales")
+                        st.write(f"{total_tokens:,}")
+                    
+                    st.markdown(
+                        '<span style="font-size:0.6875rem;color:#9ca3af;margin-top:8px;">'
+                        'Por Agente</span>',
+                        unsafe_allow_html=True,
+                    )
+                    
+                    for agente_nombre, s in stats.items():
+                        with st.expander(f"{agente_nombre.title()} — {s.get('total_ejecuciones', 0)} ejecuciones", expanded=False):
+                            c1, c2 = st.columns(2)
+                            with c1:
+                                st.caption("Latencia Promedio")
+                                st.write(f"{s.get('latencia_promedio_ms', 0):.0f} ms")
+                            with c2:
+                                st.caption("Tasa Éxito")
+                                st.write(f"{s.get('tasa_exito', 0) * 100:.1f}%")
+                except Exception as e:
+                    st.error(f"Error cargando trazas: {e}")
+
     col1, col2 = st.columns([9, 1])
     with col1:
         opciones = _build_lead_options(pipeline)
@@ -473,23 +525,6 @@ def render_chat(agente: CAVAAgent):
                     key="btn_export_pdf",
                     help="Descargar la conversación como PDF",
                 )
-
-    # Boton de exportar trazas del agente
-    if st.session_state.chat_history:
-        col_trace, col_spacer2 = st.columns([1, 6])
-        with col_trace:
-            if st.button(
-                "Ver Trazas del Agente",
-                key="btn_ver_traces",
-                help="Ver historial de ejecuciones y métricas del agente",
-            ):
-                st.session_state["mostrar_traces"] = True
-
-    if st.session_state.get("mostrar_traces", False):
-        _exportar_traces(agente)
-        if st.button("Ocultar Trazas", key="btn_ocultar_traces"):
-            st.session_state["mostrar_traces"] = False
-            st.rerun()
 
     # Usar ejemplo si se seleccionó uno, de lo contrario usar el input del chat
     if ejemplo_texto:

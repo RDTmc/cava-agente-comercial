@@ -295,6 +295,34 @@ class CAVAAgent:
                 )]
         elif agente == "director_comercial":
             state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
+        elif agente == "importador_csv":
+            # Extraer solo la parte del CSV del mensaje (buscar la línea que empieza con "id,")
+            lineas = state.mensaje_usuario.split('\n')
+            linea_csv_inicio = None
+            for i, linea in enumerate(lineas):
+                if linea.strip().startswith('id,'):
+                    linea_csv_inicio = i
+                    break
+            if linea_csv_inicio is not None:
+                contenido_csv = '\n'.join(lineas[linea_csv_inicio:])
+            else:
+                contenido_csv = state.mensaje_usuario
+            
+            # Detectar entidad del mensaje (empresas, contactos, oportunidades, documentos)
+            entidad = "empresas"  # default
+            for ent in ["empresas", "contactos", "oportunidades", "documentos"]:
+                if ent in state.mensaje_usuario.lower():
+                    entidad = ent
+                    break
+            
+            state.plan_actual = [PlanStep(
+                tipo=TipoPaso.HERRAMIENTA,
+                herramienta="importar_csv",
+                agente="investigador",
+                descripcion=f"Importar datos desde CSV al CRM ({entidad})",
+                argumentos={"contenido_csv": contenido_csv, "entidad": entidad},
+                prioridad=PrioridadPaso.ALTA
+            )]
         else:
             # Orquestador: plan por defecto de gestión de pipeline
             state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos

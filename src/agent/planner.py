@@ -357,6 +357,17 @@ class Planner:
         contexto = contexto or {}
         msg = re.sub(r'\s+', ' ', mensaje.lower().strip())
 
+        # Regla 0: Importar CSV — detectar cuando el usuario quiere importar datos CSV
+        palabras_importar = [
+            "importar", "csv", "cargar datos",
+        ]
+        if any(p in msg for p in palabras_importar):
+            return DecisionAgente(
+                agente="importador_csv",
+                razon="Mensaje requiere importar datos CSV al CRM",
+                confianza=0.95
+            )
+
         # Regla 1: Director Comercial (alta prioridad) — reactivar, frío, inactivo
         # Estas palabras son más específicas que "lead" del investigador, así que
         # se evalúan primero para evitar falsos positivos.
