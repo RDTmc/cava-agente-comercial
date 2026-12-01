@@ -6,6 +6,7 @@ Top oportunidades con analisis instantaneo via agente.
 """
 
 import streamlit as st
+from typing import List, Dict
 from src.rag.database import CAVADatabase
 
 
@@ -346,3 +347,168 @@ def render_dashboard_pipeline(db: CAVADatabase):
 
     # Top oportunidades
     _render_top_opportunities(pipeline)
+
+    # Métricas comerciales y próximas acciones
+    _render_metricas_comerciales(db, pipeline)
+    _render_proximas_acciones(db, pipeline)
+
+
+# ============================================================
+# Métricas comerciales (negocio, no uso de agente)
+# ============================================================
+def _render_metricas_comerciales(db: CAVADatabase, pipeline: List[Dict]):
+    """Renderizar métricas de negocio: tasa de conversion, valor por etapa, etc."""
+    st.divider()
+    st.markdown(
+        '<span style="font-size:0.75rem;font-weight:600;color:#9ca3af;'
+        'letter-spacing:0.05em;">Metricas Comerciales</span>',
+        unsafe_allow_html=True,
+    )
+
+    try:
+        # Conversión por etapa
+        etapas = db.conn.execute("""
+            SELECT etapa, COUNT(*) as n, COALESCE(SUM(valor_estimado), 0) as valor_total
+            FROM oportunidades
+            GROUP BY etapa
+            ORDER BY valor_total DESC
+        """).fetchall()
+        cols_etapa = [desc[0] for desc in db.conn.description]
+        etapa_data = [dict(zip(cols_etapa, r)) for r in etapas]
+
+        # Total ganadas y perdidas
+        ganadas = db.conn.execute("""
+            SELECT COUNT(*), COALESCE(SUM(valor_estimado), 0)
+            FROM oportunidades WHERE etapa = 'cerrado_ganado'
+        """).fetchone()
+        perdidas = db.conn.execute("""
+            SELECT COUNT(*), COALESCE(SUM(valor_estimado), 0)
+            FROM oportunidades WHERE etapa = 'cerrado_perdido'
+        """).fetchone()
+
+        total_cerradas = (ganadas[0] or 0) + (perdidas[0] or 0)
+        tasa_conversion = (ganadas[0] / total_cerradas * 100) if total_cerradas > 0 else 0
+
+        m_cols = st.columns(4)
+        with m_cols[0]:
+            st.metric("Tasa Conversion", f"{tasa_conversion:.1f}%")
+        with m_cols[1]:
+            st.metric("Valor Ganadas", f"${ganadas[1] or 0:,.0f}")
+        with m_cols[2]:
+            st.metric("Valor Perdidas", f"${perdidas[1] or 0:,.0f}")
+        with m_cols[3]:
+            st.metric("Etapas Activas", len([e for e in etapa_data if e["etapa"] not in ("cerrado_ganado", "cerrado_perdido")]))
+
+        st.divider()
+
+        # Tabla de valor por etapa
+        if etapa_data:
+            st.markdown(
+                '<span style="font-size:0.75rem;font-weight:600;color:#9ca3af;">'
+                'Valor por Etapa</span>',
+                unsafe_allow_html=True,
+            )
+            tabla_etapa = []
+            for e in etapa_data:
+                etapa_label = e["etapa"].replace("_", " ").title() if e["etapa"] else "Sin etapa"
+                tabla_etapa.append({
+                    "Etapa": etapa_label,
+                    "Opps": e["n"],
+                    "Valor Total": f"${e['valor_total'] or 0:,.0f}",
+                })
+            st.dataframe(tabla_etapa, hide_index=True, use_container_width=True)
+
+    except Exception as e:
+        st.error(f"Error cargando metricas comerciales: {e}")
+
+
+# ============================================================
+# Proximas acciones (oportunidades estancadas y cierres proximos)
+# ============================================================
+def _render_proximas_acciones(db: CAVADatabase, pipeline: List[Dict]):
+    """Renderizar oportunidades estancadas y proximos cierres."""
+    st.divider()
+    st.markdown(
+        '<span style="font-size:0.75rem;font-weight:600;color:#9ca3af;'
+        'letter-spacing:0.05em;">Proximas Acciones</span>',
+        unsafe_allow_html=True,
+    )
+
+    try:
+        # Oportunidades sin actividad reciente (estancadas > 14 dias)
+        estancadas = db.conn.execute("""
+            SELECT o.id, o.nombre, o.empresa_nombre, o.etapa, o.valor_estimado,
+                   o.fecha_actualizacion, c.nombre as contacto_nombre
+            FROM oportunidades o
+            JOIN empresas e ON o.empresa_id = e.id
+            LEFT JOIN contactos c ON o.contacto_id = c.id
+            WHERE o.etapa NOT IN ('cerrado_ganado', 'cerrado_perdido')
+            AND o.fecha_actualizacion <= CURRENT_TIMESTAMP - INTERVAL '14 days'
+            ORDER BY o.fecha_actualizacion ASC
+            LIMIT 10
+        """).fetchall()
+        cols_estancadas = [desc[0] for desc in db.conn.description]
+        estancadas_data = [dict(zip(cols_estancadas, r)) for r in estancadas]
+
+        # Oportunaciones con cierre proximo (<= 30 dias)
+        cierres_proximos = db.conn.execute("""
+            SELECT o.id, o.nombre, o.empresa_nombre, o.etapa, o.valor_estimado,
+                   o.fecha_cierre_estimada, o.probabilidad, c.nombre as contacto_nombre
+            FROM oportunidades o
+            JOIN empresas e ON o.empresa_id = e.id
+            LEFT JOIN contactos c ON o.contacto_id = c.id
+            WHERE o.etapa NOT IN ('cerrado_ganado', 'cerrado_perdido')
+            AND o.fecha_cierre_estimada IS NOT NULL
+            AND o.fecha_cierre_estimada <= CURRENT_DATE + INTERVAL '30 days'
+            ORDER BY o.fecha_cierre_estimada ASC
+            LIMIT 10
+        """).fetchall()
+        cols_cierres = [desc[0] for desc in db.conn.description]
+        cierres_data = [dict(zip(cols_cierres, r)) for r in cierres_proximos]
+
+        col_a, col_b = st.columns(2, gap="small")
+
+        with col_a:
+            st.markdown(
+                '<span style="font-size:0.6875rem;color:#ef4444;">'
+                'Estancadas (>14 dias sin movimiento)</span>',
+                unsafe_allow_html=True,
+            )
+            if estancadas_data:
+                tabla_estancadas = []
+                for e in estancadas_data:
+                    tabla_estancadas.append({
+                        "Opp": f"#{e['id']}",
+                        "Empresa": e["empresa_nombre"],
+                        "Etapa": e["etapa"].replace("_", " ").title() if e["etapa"] else "—",
+                        "Valor": f"${float(e['valor_estimado'] or 0):,.0f}",
+                        "Ultima Actividad": str(e["fecha_actualizacion"])[:10] if e["fecha_actualizacion"] else "—",
+                    })
+                st.dataframe(tabla_estancadas, hide_index=True, use_container_width=True)
+            else:
+                st.caption("Sin oportunidades estancadas.")
+
+        with col_b:
+            st.markdown(
+                '<span style="font-size:0.6875rem;color:#7cc016;">'
+                'Cierres Proximos (<=30 dias)</span>',
+                unsafe_allow_html=True,
+            )
+            if cierres_data:
+                tabla_cierres = []
+                for c in cierres_data:
+                    tabla_cierres.append({
+                        "Opp": f"#{c['id']}",
+                        "Empresa": c["empresa_nombre"],
+                        "Etapa": c["etapa"].replace("_", " ").title() if c["etapa"] else "—",
+                        "Valor": f"${float(c['valor_estimado'] or 0):,.0f}",
+                        "Prob": f"{c['probabilidad'] or 0}%",
+                        "Cierre Estimado": str(c["fecha_cierre_estimada"])[:10] if c["fecha_cierre_estimada"] else "—",
+                    })
+                st.dataframe(tabla_cierres, hide_index=True, use_container_width=True)
+            else:
+                st.caption("Sin cierres proximos.")
+
+    except Exception as e:
+        st.error(f"Error cargando proximas acciones: {e}")
+

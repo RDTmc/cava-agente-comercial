@@ -11,7 +11,9 @@ Casos de ejemplo en sidebar.
 
 import json
 import streamlit as st
+from datetime import datetime
 from src.agent.core import CAVAAgent
+from src.agent.streaming_handler import stream_handler
 
 try:
     from reportlab.lib import colors
@@ -239,7 +241,8 @@ def _render_respuesta(res):
 
 def _procesar_mensaje(agente, prompt, oportunidad_id):
     try:
-        resultado = agente.procesar_mensaje(mensaje=prompt, oportunidad_id=oportunidad_id)
+        with st.spinner("Escribiendo..."):
+            resultado = agente.procesar_mensaje(mensaje=prompt, oportunidad_id=oportunidad_id)
     except Exception as e:
         resultado = {
             "respuesta": str(e),
@@ -257,6 +260,81 @@ def _procesar_mensaje(agente, prompt, oportunidad_id):
     resultado.setdefault("estado", {})
 
     return resultado
+
+
+# ============================================================
+# Exportación de trazas (historial de memoria episódica)
+# ============================================================
+def _exportar_traces(agente: CAVAAgent):
+    """Genera un reporte de trazas de ejecución del agente."""
+    try:
+        stats = agente.obtener_estadisticas()
+    except Exception as e:
+        st.error(f"Error cargando trazas: {e}")
+        return
+
+    st.divider()
+    st.markdown(
+        '<span style="font-size:0.75rem;font-weight:600;color:#9ca3af;'
+        'letter-spacing:0.05em;">Trazas de Ejecución del Agente</span>',
+        unsafe_allow_html=True,
+    )
+
+    # Métricas de trazas
+    cols = st.columns(4)
+    total_ejec = sum(s.get("total_ejecuciones", 0) for s in stats.values())
+    total_exito = sum(s.get("tasa_exito", 0) * s.get("total_ejecuciones", 0) for s in stats.values())
+    tasa_global = (total_exito / total_ejec * 100) if total_ejec > 0 else 0
+
+    with cols[0]:
+        st.metric("Total Ejecuciones", total_ejec)
+    with cols[1]:
+        st.metric("Tasa Éxito Global", f"{tasa_global:.1f}%")
+    with cols[2]:
+        st.metric("Agentes", len(stats))
+    with cols[3]:
+        total_tokens = sum(s.get("total_tokens_entrada", 0) + s.get("total_tokens_salida", 0) for s in stats.values())
+        st.metric("Tokens Totales", f"{total_tokens:,}")
+
+    # Historial reciente por agente
+    st.markdown(
+        '<span style="font-size:0.6875rem;color:#9ca3af;margin-top:8px;">'
+        'Historial por Agente</span>',
+        unsafe_allow_html=True,
+    )
+
+    for agente_nombre, s in stats.items():
+        with st.expander(f"{agente_nombre.title()} — {s.get('total_ejecuciones', 0)} ejecuciones", expanded=False):
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                st.caption("Latencia Promedio")
+                st.write(f"{s.get('latencia_promedio_ms', 0):.0f} ms")
+            with c2:
+                st.caption("Tasa Éxito")
+                st.write(f"{s.get('tasa_exito', 0) * 100:.1f}%")
+            with c3:
+                st.caption("Tokens")
+                st.write(f"{s.get('total_tokens_entrada', 0) + s.get('total_tokens_salida', 0):,}")
+
+    # Botón para exportar trazas a JSON
+    if st.button("Exportar Trazas a JSON", key="btn_export_traces"):
+        datos_traces = {
+            "fecha_exportacion": datetime.now().isoformat(),
+            "metricas_globales": {
+                "total_ejecuciones": total_ejec,
+                "tasa_exito_global": tasa_global,
+                "total_tokens": total_tokens,
+            },
+            "por_agente": stats,
+        }
+        st.download_button(
+            label="Descargar Trazas JSON",
+            data=json.dumps(datos_traces, ensure_ascii=False, indent=2),
+            file_name=f"cava_traces_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json",
+            mime="application/json",
+            key="btn_descargar_traces",
+        )
+
 
 
 # ============================================================
@@ -395,6 +473,23 @@ def render_chat(agente: CAVAAgent):
                     key="btn_export_pdf",
                     help="Descargar la conversación como PDF",
                 )
+
+    # Boton de exportar trazas del agente
+    if st.session_state.chat_history:
+        col_trace, col_spacer2 = st.columns([1, 6])
+        with col_trace:
+            if st.button(
+                "Ver Trazas del Agente",
+                key="btn_export_traces",
+                help="Ver historial de ejecuciones y métricas del agente",
+            ):
+                st.session_state["mostrar_traces"] = True
+
+    if st.session_state.get("mostrar_traces", False):
+        _exportar_traces(agente)
+        if st.button("Ocultar Trazas", key="btn_ocultar_traces"):
+            st.session_state["mostrar_traces"] = False
+            st.rerun()
 
     # Usar ejemplo si se seleccionó uno, de lo contrario usar el input del chat
     if ejemplo_texto:
