@@ -36,6 +36,7 @@ from config.settings import (
 from src.rag.database import get_db, CAVADatabase
 from src.rag.embeddings import get_embeddings
 from src.agent.planner import Planner, PlanStep, TipoPaso, PrioridadPaso, DecisionAgente
+from src.agent.security_filter import validar_entrada
 from src.agent.memory.short_term import ShortTermMemory
 from src.agent.memory.long_term import LongTermMemory
 from src.tools import (
@@ -252,6 +253,26 @@ class CAVAAgent:
     def _nodo_planificar(self, state: AgentState) -> AgentState:
         """Nodo único: crear plan basado en mensaje + contexto."""
         state.agente_activo = "orquestador"
+        
+        # PASO 0: Validar entrada del usuario con Security Filter (DEALER simple)
+        # Bloquea mensajes con palabras peligrosas antes de que lleguen al LLM
+        es_valido, razon_rechazo = validar_entrada(state.mensaje_usuario)
+        if not es_valido:
+            state.agente_activo = "orquestador"
+            state.plan_actual = [PlanStep(
+                tipo=TipoPaso.HERRAMIENTA,
+                herramienta="orquestador",
+                agente="orquestador",
+                descripcion="Rechazo de mensaje peligroso",
+                argumentos={"razon": razon_rechazo},
+                prioridad=PrioridadPaso.CRITICA
+            )]
+            state.tarea_completada = True
+            state.error = razon_rechazo
+            state.historial_mensajes.append(
+                AIMessage(content=f"[SEGURIDAD] Mensaje bloqueado: {razon_rechazo}")
+            )
+            return state
         
         # Si ya hay plan (raro), no recrear
         if state.plan_actual:
