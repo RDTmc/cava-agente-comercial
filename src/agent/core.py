@@ -150,6 +150,8 @@ class CAVAAgent:
         self.planner = Planner(self.db, self.embeddings)
         self.memoria_corta = ShortTermMemory()
         self.memoria_larga = LongTermMemory(self.db, self.embeddings)
+        # Historial de conversación a nivel de agente (persiste entre turnos del chat)
+        self._historial_conversacion: List = []
         # Determinar test_mode: parametro > variable de entorno > False por defecto
         if test_mode is None:
             test_mode = CAVA_TEST_MODE
@@ -361,7 +363,7 @@ class CAVAAgent:
             # (NO ejecutar el plan de gestión de pipeline del director)
             state.plan_actual = [PlanStep(
                 tipo=TipoPaso.REDACCION,
-                agente="redactor",
+                agente="orquestador",
                 descripcion=f"Responder consulta general: {state.mensaje_usuario}",
                 argumentos={"consulta": state.mensaje_usuario},
                 prioridad=PrioridadPaso.MEDIA
@@ -444,6 +446,11 @@ class CAVAAgent:
                     resultado = self._ejecutar_redaccion(paso.argumentos, state)
                     state.resultados_tools["redaccion"] = resultado
                     paso.completado = True
+                elif paso.agente == "orquestador" and paso.tipo == TipoPaso.REDACCION:
+                    # Respuesta conversacional del orquestador (consulta general)
+                    resultado = self._ejecutar_redaccion(paso.argumentos, state)
+                    state.resultados_tools["redaccion"] = resultado
+                    paso.completado = True
                 else:
                     paso.completado = True
             except Exception as e:
@@ -477,16 +484,20 @@ class CAVAAgent:
             return resultado
         # Sin oportunidad: responder la consulta general con el LLM del orquestador
         consulta = tarea.get("consulta") or state.mensaje_usuario or "Saludo del usuario"
+        # Incluir historial de la conversación (a nivel de agente, persiste entre turnos)
         mensajes = [
             SystemMessage(content=(
                 "Eres el Orquestador de CAVA, agente comercial B2B de artículos de oficina. "
-                "Responde de forma breve (máximo 3 frases), cordial y en español. "
-                "Si te saludan o preguntan si estás operativo, confirma que estás activo, "
-                "preséntate en una frase y ofrece 2-3 acciones útiles (importar leads, "
-                "consultar ficha de empresa, revisar pipeline, generar propuesta)."
+                "Responde de forma breve (máximo 3 frases), cordial y en español, "
+                "considerando el historial de la conversación. NO te presentes de nuevo "
+                "si ya lo hiciste en esta conversación. "
+                "Si te saludan o preguntan si estás operativo, confirma que estás activo y "
+                "ofrece acciones útiles (importar leads, consultar ficha de empresa, "
+                "revisar pipeline, generar propuesta)."
             )),
-            HumanMessage(content=consulta),
         ]
+        mensajes.extend(self._historial_conversacion[-6:])
+        mensajes.append(HumanMessage(content=consulta))
         try:
             respuesta, tokens_ent, tokens_sal, lat_ms = self._invocar_con_reintentos(
                 self.llms["orquestador"], mensajes, "orquestador"
@@ -665,7 +676,7 @@ class CAVAAgent:
             # Orquestador: consulta general → respuesta conversacional
             state.plan_actual = [PlanStep(
                 tipo=TipoPaso.REDACCION,
-                agente="redactor",
+                agente="orquestador",
                 descripcion=f"Responder consulta general: {respuesta}",
                 argumentos={"consulta": respuesta},
                 prioridad=PrioridadPaso.MEDIA
@@ -1032,6 +1043,12 @@ REGLAS:
 
         # Construir respuesta visible para el usuario
         ultima_respuesta = self._construir_respuesta_usuario(resultado, mensaje)
+
+        # Registrar el turno en el historial de conversación del agente
+        self._historial_conversacion.append(HumanMessage(content=mensaje))
+        self._historial_conversacion.append(AIMessage(content=ultima_respuesta))
+        if len(self._historial_conversacion) > 12:
+            self._historial_conversacion = self._historial_conversacion[-12:]
 
         return {
             "respuesta": ultima_respuesta,
