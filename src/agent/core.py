@@ -459,8 +459,8 @@ class CAVAAgent:
         # Usar tools directamente
         lead_id = state.lead_id or state.oportunidad_id
         if lead_id:
-            lead_info = consultar_lead(self.db, lead_id=lead_id)
-            casos = buscar_casos(self.db, lead_id=lead_id, limite=3)
+            lead_info = self._llamar_tool(consultar_lead, self.db, lead_id=lead_id)
+            casos = self._llamar_tool(buscar_casos, self.db, lead_id=lead_id, limite=3)
             return {"lead": lead_info, "casos_similares": casos}
         return {"estado": "sin_lead_id"}
 
@@ -473,7 +473,7 @@ class CAVAAgent:
         """Lógica simplificada de redacción."""
         opp_id = tarea.get("oportunidad_id") or state.oportunidad_id
         if opp_id:
-            resultado = generar_propuesta(self.db, opp_id)
+            resultado = self._llamar_tool(generar_propuesta, self.db, oportunidad_id=opp_id)
             return resultado
         # Sin oportunidad: responder la consulta general con el LLM del orquestador
         consulta = tarea.get("consulta") or state.mensaje_usuario or "Saludo del usuario"
@@ -912,15 +912,6 @@ REGLAS:
         # Por ahora, marcar que hay decisiones pendientes
         if "aprob" in respuesta.lower() or "autoriz" in respuesta.lower():
             state.requiere_aprobacion_humano = True
-
-    def _ejecutar_investigacion(self, state: AgentState) -> Dict:
-        """Ejecutar lógica de investigación (usar tools)."""
-        # Placeholder - la implementación real usaría las tools
-        return {"estado": "completado", "hallazgos": []}
-
-    def _ejecutar_redaccion(self, tarea: Dict, state: AgentState) -> Dict:
-        """Ejecutar lógica de redacción."""
-        return {"estado": "completado", "documento": ""}
 
     # ============================================================
     # INTERFAZ PÚBLICA
