@@ -295,14 +295,26 @@ class CAVAAgent:
             elif state.oportunidad_id:
                 state.plan_actual = self.planner.crear_plan_investigacion_lead(state.oportunidad_id).pasos
             else:
-                # Sin ID específico, plan de investigación general
-                state.plan_actual = [PlanStep(
-                    tipo=TipoPaso.INVESTIGACION,
-                    agente="investigador",
-                    descripcion=f"Investigar: {state.mensaje_usuario}",
-                    argumentos={"consulta": state.mensaje_usuario},
-                    prioridad=PrioridadPaso.ALTA
-                )]
+                nombre_empresa = self._extraer_nombre_empresa(state.mensaje_usuario)
+                if nombre_empresa:
+                    # Hay empresa mencionada: consultar su ficha en el CRM por nombre
+                    state.plan_actual = [PlanStep(
+                        tipo=TipoPaso.HERRAMIENTA,
+                        herramienta="consultar_lead",
+                        agente="investigador",
+                        descripcion=f"Consultar ficha de {nombre_empresa} en el CRM",
+                        argumentos={"nombre_empresa": nombre_empresa},
+                        prioridad=PrioridadPaso.ALTA
+                    )]
+                else:
+                    # Sin empresa específica, plan de investigación general
+                    state.plan_actual = [PlanStep(
+                        tipo=TipoPaso.INVESTIGACION,
+                        agente="investigador",
+                        descripcion=f"Investigar: {state.mensaje_usuario}",
+                        argumentos={"consulta": state.mensaje_usuario},
+                        prioridad=PrioridadPaso.ALTA
+                    )]
         elif agente == "redactor":
             if state.oportunidad_id:
                 state.plan_actual = self.planner.crear_plan_propuesta_comercial(state.oportunidad_id).pasos
@@ -345,14 +357,51 @@ class CAVAAgent:
                 prioridad=PrioridadPaso.ALTA
             )]
         else:
-            # Orquestador: plan por defecto de gestión de pipeline
-            state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
-        
+            # Orquestador: saludo o consulta general → respuesta conversacional
+            # (NO ejecutar el plan de gestión de pipeline del director)
+            state.plan_actual = [PlanStep(
+                tipo=TipoPaso.REDACCION,
+                agente="redactor",
+                descripcion=f"Responder consulta general: {state.mensaje_usuario}",
+                argumentos={"consulta": state.mensaje_usuario},
+                prioridad=PrioridadPaso.MEDIA
+            )]
+
         state.paso_actual_idx = 0
         state.historial_mensajes.append(
             AIMessage(content=f"[PLANNER] Decisión: {agente} — {razon} (confianza: {decision.confianza})")
         )
         return state
+
+    @staticmethod
+    def _extraer_nombre_empresa(mensaje: str) -> Optional[str]:
+        """Extraer el nombre de una empresa del mensaje del usuario.
+
+        Patrones soportados: "ficha de X", "empresa X", "la empresa X".
+        Devuelve None si no se detecta ninguna empresa.
+        """
+        import re
+        patrones = [
+            r'ficha de\s+(.+?)(?:\s+y\s+|\?|$|¿|$)',
+            r'(?:la\s+)?empresa\s+([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ&.\- ]+?)(?:\s+y\s+|\?|$|¿|$)',
+        ]
+        for patron in patrones:
+            m = re.search(patron, mensaje, re.IGNORECASE)
+            if m:
+                nombre = m.group(1).strip().rstrip('.,;: ')
+                if nombre:
+                    return nombre
+        return None
+
+    @staticmethod
+    def _llamar_tool(tool, db, **args):
+        """Invocar una tool de forma uniforme.
+
+        Las tools con @tool son StructuredTool (la función real está en .func),
+        mientras que las funciones planas se llaman directamente.
+        """
+        fn = tool.func if hasattr(tool, "func") else tool
+        return fn(db, **args)
 
     def _nodo_ejecutar_plan_completo(self, state: AgentState) -> AgentState:
         """Ejecutar todos los pasos del plan secuencialmente en un solo nodo."""
@@ -378,7 +427,7 @@ class CAVAAgent:
             
             try:
                 if paso.herramienta and paso.herramienta in tools_map:
-                    resultado = tools_map[paso.herramienta](self.db, **paso.argumentos)
+                    resultado = self._llamar_tool(tools_map[paso.herramienta], self.db, **paso.argumentos)
                     state.resultados_tools[paso.herramienta] = resultado
                     paso.resultado = resultado
                     paso.completado = True
@@ -426,7 +475,28 @@ class CAVAAgent:
         if opp_id:
             resultado = generar_propuesta(self.db, opp_id)
             return resultado
-        return {"estado": "sin_oportunidad_id"}
+        # Sin oportunidad: responder la consulta general con el LLM del orquestador
+        consulta = tarea.get("consulta") or state.mensaje_usuario or "Saludo del usuario"
+        mensajes = [
+            SystemMessage(content=(
+                "Eres el Orquestador de CAVA, agente comercial B2B de artículos de oficina. "
+                "Responde de forma breve (máximo 3 frases), cordial y en español. "
+                "Si te saludan o preguntan si estás operativo, confirma que estás activo, "
+                "preséntate en una frase y ofrece 2-3 acciones útiles (importar leads, "
+                "consultar ficha de empresa, revisar pipeline, generar propuesta)."
+            )),
+            HumanMessage(content=consulta),
+        ]
+        try:
+            respuesta, tokens_ent, tokens_sal, lat_ms = self._invocar_con_reintentos(
+                self.llms["orquestador"], mensajes, "orquestador"
+            )
+            state.tokens_entrada_ultimo = tokens_ent
+            state.tokens_salida_ultimo = tokens_sal
+            state.latencia_ultimo_ms = lat_ms
+            return {"texto": respuesta.content}
+        except Exception as e:
+            return {"error": f"No se pudo generar respuesta conversacional: {e}"}
 
     def _decidir_siguiente_paso(self, state: AgentState) -> str:
         """Lógica de decisión del orquestador (Green/Yellow/Red)."""
@@ -560,13 +630,24 @@ class CAVAAgent:
             elif state.oportunidad_id:
                 state.plan_actual = self.planner.crear_plan_investigacion_lead(state.oportunidad_id).pasos
             else:
-                state.plan_actual = [PlanStep(
-                    tipo=TipoPaso.INVESTIGACION,
-                    agente="investigador",
-                    descripcion=f"Investigar: {respuesta}",
-                    argumentos={"consulta": respuesta},
-                    prioridad=PrioridadPaso.ALTA
-                )]
+                nombre_empresa = self._extraer_nombre_empresa(respuesta)
+                if nombre_empresa:
+                    state.plan_actual = [PlanStep(
+                        tipo=TipoPaso.HERRAMIENTA,
+                        herramienta="consultar_lead",
+                        agente="investigador",
+                        descripcion=f"Consultar ficha de {nombre_empresa} en el CRM",
+                        argumentos={"nombre_empresa": nombre_empresa},
+                        prioridad=PrioridadPaso.ALTA
+                    )]
+                else:
+                    state.plan_actual = [PlanStep(
+                        tipo=TipoPaso.INVESTIGACION,
+                        agente="investigador",
+                        descripcion=f"Investigar: {respuesta}",
+                        argumentos={"consulta": respuesta},
+                        prioridad=PrioridadPaso.ALTA
+                    )]
         elif agente == "redactor":
             if state.oportunidad_id:
                 state.plan_actual = self.planner.crear_plan_propuesta_comercial(state.oportunidad_id).pasos
@@ -581,7 +662,14 @@ class CAVAAgent:
         elif agente == "director_comercial":
             state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
         else:
-            state.plan_actual = self.planner.crear_plan_gestion_pipeline().pasos
+            # Orquestador: consulta general → respuesta conversacional
+            state.plan_actual = [PlanStep(
+                tipo=TipoPaso.REDACCION,
+                agente="redactor",
+                descripcion=f"Responder consulta general: {respuesta}",
+                argumentos={"consulta": respuesta},
+                prioridad=PrioridadPaso.MEDIA
+            )]
 
         state.paso_actual_idx = 0
         state.historial_mensajes.append(
@@ -748,7 +836,7 @@ HERRAMIENTAS:
 
         if herramienta in tools_map:
             try:
-                resultado = tools_map[herramienta](self.db, **args)
+                resultado = self._llamar_tool(tools_map[herramienta], self.db, **args)
                 state.resultados_tools[herramienta] = resultado
                 paso.resultado = resultado
                 paso.completado = True
@@ -846,6 +934,47 @@ REGLAS:
 
         if error:
             return f"⚠️ Ocurrió un error procesando tu solicitud: {error}"
+
+        # Si hubo redacción conversacional (orquestador / consulta general)
+        if "redaccion" in resultados:
+            red = resultados["redaccion"]
+            if isinstance(red, dict) and red.get("texto"):
+                return red["texto"]
+
+        # Si se consultó una ficha de empresa
+        if "consultar_lead" in resultados:
+            ficha = resultados["consultar_lead"]
+            if isinstance(ficha, dict) and not ficha.get("error"):
+                emp = ficha.get("empresa") or {}
+                opps = ficha.get("oportunidades") or []
+                # Nota: NO mostrar Score ICP ni info interna (solo para el agente)
+                acciones_por_etapa = {
+                    "nuevo": "Primer contacto: llamar o enviar email de presentación",
+                    "contactado": "Agendar reunión de descubrimiento",
+                    "reunion": "Enviar propuesta comercial",
+                    "propuesta": "Seguimiento de la propuesta y objeciones",
+                    "negociacion": "Definir condiciones finales y cerrar",
+                }
+                lineas = [f"🔍 **Ficha de {emp.get('nombre', 'la empresa')}**"]
+                if emp.get("industria"):
+                    lineas.append(f"- Industria: {emp['industria']} ({emp.get('tamaño', 'N/A')}, {emp.get('region', 'N/A')})")
+                opp_activas = [o for o in opps if o.get("etapa") not in ("cerrado_ganado", "cerrado_perdido")]
+                if opp_activas:
+                    opp = opp_activas[0]
+                    etapa = opp.get("etapa", "N/A")
+                    lineas.append(f"- Etapa actual: **{etapa}**")
+                    if opp.get("valor_estimado"):
+                        valor = float(opp["valor_estimado"])
+                        valor_str = f"${valor/1_000_000:.1f}M" if valor >= 1_000_000 else f"${valor:,.0f}"
+                        lineas.append(f"- Valor estimado: {valor_str}")
+                    accion = acciones_por_etapa.get(etapa)
+                    if accion:
+                        lineas.append(f"- Qué toca hacer: {accion}")
+                else:
+                    lineas.append("- Sin oportunidades activas. Qué toca hacer: prospección o primer contacto.")
+                return "\n".join(lineas)
+            elif isinstance(ficha, dict) and ficha.get("error"):
+                return f"No pude encontrar la ficha: {ficha['error']}"
 
         # Si el director comercial revisó el pipeline
         if "director_comercial" in resultados:

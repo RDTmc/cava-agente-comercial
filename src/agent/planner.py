@@ -368,6 +368,17 @@ class Planner:
                 confianza=0.95
             )
 
+        # Regla 0.5: Ficha de empresa — consultar estado de un lead/empresa específico
+        # "Abre la ficha de X", "en qué etapa está X", "dime qué toca hacer"
+        palabras_ficha = ["ficha", "expediente"]
+        pregunta_etapa = "etapa" in msg and ("esta" in msg or "está" in msg)
+        if any(p in msg for p in palabras_ficha) or pregunta_etapa:
+            return DecisionAgente(
+                agente="investigador",
+                razon="Mensaje requiere consultar la ficha/estado de una empresa en el CRM",
+                confianza=0.85
+            )
+
         # Regla 1: Director Comercial (alta prioridad) — reactivar, frío, inactivo
         # Estas palabras son más específicas que "lead" del investigador, así que
         # se evalúan primero para evitar falsos positivos.
