@@ -17,6 +17,7 @@ import time
 import uuid
 import json
 import os
+import threading
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional, List
 
@@ -25,12 +26,26 @@ _LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__
 os.makedirs(_LOG_DIR, exist_ok=True)
 _LOG_FILE = os.path.join(_LOG_DIR, "agente.log")
 
-logging.basicConfig(
-    filename=_LOG_FILE,
-    level=logging.INFO,
-    format="%(message)s",  # payload JSON ya formateado
-    encoding="utf-8",
-)
+# Lock intra-proceso; la escritura se hace en una sola llamada os.write con
+# O_APPEND para evitar líneas entrecortadas cuando varios procesos (servidor
+# Streamlit + scripts E2E) escriben al mismo archivo.
+_LOG_LOCK = threading.Lock()
+
+
+def _append_json_line(linea: str) -> None:
+    """Escribir una línea JSON de forma atómica (append de un solo syscall)."""
+    data = (linea + "\n").encode("utf-8")
+    with _LOG_LOCK:
+        try:
+            fd = os.open(_LOG_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+            try:
+                os.write(fd, data)
+            finally:
+                os.close(fd)
+        except Exception:
+            # No romper la ejecución del agente por un fallo de logging
+            pass
+
 
 logger = logging.getLogger("cava.observability")
 
@@ -83,7 +98,7 @@ def log_evento(
     }
     if error:
         evento["error"] = error
-    logger.info(json.dumps(evento, ensure_ascii=False, default=str))
+    _append_json_line(json.dumps(evento, ensure_ascii=False, default=str))
 
 
 class ObservabilityCollector:

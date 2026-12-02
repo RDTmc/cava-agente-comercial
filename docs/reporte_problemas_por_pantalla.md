@@ -14,7 +14,9 @@ Alcance: verificación end-to-end propia (20 preguntas con LLM real), AppTest de
 | Seguridad (transversal) | 1 | 1 | 0 |
 | Datos / infraestructura | 2 | 2 | 0 (recomendación) |
 
-Estado final: **18 PASA + 2 BLOQUEADOS correctos, 0 fallos** en el E2E de 20 preguntas; **56/56 tests**; **4/4 pantallas sin excepciones** en AppTest.
+Estado final: **18 PASA + 2 BLOQUEADOS correctos, 0 fallos** en el E2E de 20 preguntas;
+**56/56 tests**; **4/4 pantallas sin excepciones** en AppTest.
+Latencia: **p95 10.7 s → 4.2 s**, máximo **27.0 s → 4.2 s** (ver `docs/latencia_optimizacion.md`).
 
 ---
 
@@ -81,9 +83,9 @@ Estado final: **18 PASA + 2 BLOQUEADOS correctos, 0 fallos** en el E2E de 20 pre
 
 ### 1.11 Latencia alta en redacción
 - **Síntoma:** "Crea una plantilla de propuesta comercial" tardó 27 s; otras redacciones 5–7 s.
-- **Causa:** sin límite de tokens ni timeout por llamada.
-- **Corrección:** ninguna aún.
-- **Estado:** pendiente (mejora, no bloqueante).
+- **Causa:** modelo lento de alta varianza + `max_tokens`/timeout globales sin fallback.
+- **Corrección:** modelo rápido por rol, timeouts por rol, fallback acotado y guardia de respuesta vacía. Ver `docs/latencia_optimizacion.md`.
+- **Estado:** corregido (27 s → 1.46 s; p95 10.7 s → 4.2 s).
 
 ---
 

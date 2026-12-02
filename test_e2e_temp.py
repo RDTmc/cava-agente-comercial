@@ -61,6 +61,7 @@ def main():
                 "tokens_entrada": estado.get("tokens_entrada_ultimo", 0),
                 "tokens_salida": estado.get("tokens_salida_ultimo", 0),
                 "latencia_ms": estado.get("latencia_ultimo_ms", 0),
+                "latencia_total_ms": r.get("latencia_total_ms") or estado.get("latencia_total_ms", 0),
                 "session_id": estado.get("session_id", ""),
                 "trace_id": estado.get("trace_id", ""),
                 "span_id": estado.get("span_id_actual", ""),
@@ -100,6 +101,7 @@ def main():
                 "tokens_entrada": 0,
                 "tokens_salida": 0,
                 "latencia_ms": int(dt * 1000),
+                "latencia_total_ms": int(dt * 1000),
                 "session_id": "",
                 "trace_id": "",
                 "span_id": "",
@@ -123,6 +125,14 @@ def main():
         else:
             veredicto = "PASA"
         print(f"  {r['n']:2d}. [{veredicto}] {r['pregunta'][:60]:60s} -> {r['agente_activo']:15s} tools={r['tools_usadas']}")
+
+    # Estadísticas de latencia (solo peticiones no bloqueadas)
+    lat = sorted(r["latencia_total_ms"] for r in resultados if r["filtro_seguridad"] != "BLOQUEADO" and r["latencia_total_ms"])
+    if lat:
+        import statistics
+        p50 = statistics.median(lat)
+        p95 = lat[min(len(lat) - 1, int(len(lat) * 0.95))]
+        print(f"\nLATENCIA TOTAL (ms) -> p50={p50:.0f}  p95={p95:.0f}  min={lat[0]}  max={lat[-1]}")
 
 if __name__ == "__main__":
     main()

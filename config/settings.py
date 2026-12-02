@@ -39,9 +39,10 @@ CAVA_TEST_MODE = os.getenv("CAVA_TEST_MODE", "true").lower() == "true"
 # ---------------------------------------------------------------------------
 # Modelos por rol (OpenRouter)
 # ---------------------------------------------------------------------------
-# Modelo LLM estándar para todos los roles (según decisión del usuario, 01-dic-2026)
-# nvidia/nemotron-3.5-super-vl:free — usado en producción durante 2+ meses, más fiable
-MODELO_LLM_POR_DEFECTO = os.getenv("MODELO_LLM_POR_DEFECTO", "nvidia/nemotron-3.5-super-vl:free")
+# Nota (02-dic-2026): se cambió el orquestador de nvidia/nemotron-3.5-super-vl:free
+# a z-ai/glm-5.3-flash tras medir latencia: p50 ~1.5s vs ~4.6s y picos de 27s.
+# Todos los roles pueden sobreescribirse por variable de entorno.
+MODELO_LLM_POR_DEFECTO = os.getenv("MODELO_LLM_POR_DEFECTO", "z-ai/glm-5.3-flash")
 
 def _get_env_or_default(key: str, default: str) -> str:
     """Obtiene variable de entorno; si está vacía o no existe, usa el default."""
@@ -49,11 +50,14 @@ def _get_env_or_default(key: str, default: str) -> str:
     return valor if valor else default
 
 
-MODEL_ORQUESTADOR = _get_env_or_default("MODEL_ORQUESTADOR", MODELO_LLM_POR_DEFECTO)
+MODEL_ORQUESTADOR = _get_env_or_default("MODEL_ORQUESTADOR", "z-ai/glm-5.3-flash")
 MODEL_INVESTIGADOR = _get_env_or_default("MODEL_INVESTIGADOR", "z-ai/glm-5.3-flash")
-MODEL_DIRECTOR = _get_env_or_default("MODEL_DIRECTOR", MODELO_LLM_POR_DEFECTO)
-MODEL_REDACTOR = _get_env_or_default("MODEL_REDACTOR", "qwen/qwen3.7-flash")
-MODEL_LIGERO = _get_env_or_default("MODEL_LIGERO", "nvidia/nemotron-3.5-lightning:free")
+MODEL_DIRECTOR = _get_env_or_default("MODEL_DIRECTOR", "z-ai/glm-5.3-flash")
+MODEL_REDACTOR = _get_env_or_default("MODEL_REDACTOR", "z-ai/glm-5.3-flash")
+MODEL_LIGERO = _get_env_or_default("MODEL_LIGERO", "z-ai/glm-5.3-flash")
+
+# Modelo de respaldo ante timeout/error/vacío (rápido y fiable)
+MODEL_FALLBACK = _get_env_or_default("MODEL_FALLBACK", "z-ai/glm-5.3-flash")
 
 # Modelo Gemini (opcional, para evaluación comparativa)
 MODEL_GEMINI = os.getenv("MODEL_GEMINI", "gemini-3.5-flash-lite")
@@ -81,10 +85,30 @@ DIAS_LEAD_FRIO = 30
 # ---------------------------------------------------------------------------
 # Configuración de reintentos y timeouts para LLM
 # ---------------------------------------------------------------------------
-LLM_TIMEOUT = 60  # segundos
-LLM_MAX_RETRIES = 3
+# Presupuesto de tiempo por rol: acota la latencia de cola. Si el proveedor
+# primario excede el timeout, se reintenta con MODEL_FALLBACK.
+LLM_TIMEOUTS = {
+    "orquestador": 15,        # respuestas conversacionales cortas
+    "investigador": 20,
+    "director_comercial": 20,
+    "redactor": 40,           # propuestas/emails largos
+    "ligero": 12,
+}
+LLM_TIMEOUT = 20             # default para roles no listados
+
+# Techo de tokens de salida por rol (incluye tokens de razonamiento).
+LLM_MAX_TOKENS_POR_ROL = {
+    "orquestador": 1200,
+    "investigador": 1600,
+    "director_comercial": 1600,
+    "redactor": 2500,
+    "ligero": 800,
+}
+LLM_MAX_TOKENS = 1600        # default para roles no listados
+
+LLM_MAX_RETRIES = 2
+LLM_BACKOFF_BASE = 0.5       # segundos: 0.5s, 1s, ...
 LLM_TEMPERATURE = 0.1
-LLM_MAX_TOKENS = 4000
 
 # ---------------------------------------------------------------------------
 # Helper

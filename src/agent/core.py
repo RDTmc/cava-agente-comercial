@@ -26,10 +26,14 @@ from config.settings import (
     MODEL_DIRECTOR,
     MODEL_REDACTOR,
     MODEL_LIGERO,
+    MODEL_FALLBACK,
     LLM_TIMEOUT,
+    LLM_TIMEOUTS,
     LLM_MAX_RETRIES,
+    LLM_BACKOFF_BASE,
     LLM_TEMPERATURE,
     LLM_MAX_TOKENS,
+    LLM_MAX_TOKENS_POR_ROL,
     is_llm_real_enabled,
 )
 
@@ -177,6 +181,7 @@ class CAVAAgent:
                 "director_comercial": MockLLM("director_comercial"),
                 "redactor": MockLLM("redactor"),
                 "ligero": MockLLM("ligero"),
+                "fallback": MockLLM("orquestador"),
             }
         else:
             # LLMs reales via OpenRouter
@@ -186,37 +191,56 @@ class CAVAAgent:
                 "director_comercial": self._crear_llm("director_comercial"),
                 "redactor": self._crear_llm("redactor"),
                 "ligero": self._crear_llm("ligero"),
+                "fallback": self._crear_llm("fallback"),
             }
 
         # Construir grafo
         self.grafo = self._construir_grafo()
 
     def _crear_llm(self, rol: str) -> ChatOpenAI:
-        """Crear instancia LLM configurada para OpenRouter."""
+        """Crear instancia LLM configurada para OpenRouter (timeout/tokens por rol)."""
         model_map = {
             "orquestador": MODEL_ORQUESTADOR,
             "investigador": MODEL_INVESTIGADOR,
             "director_comercial": MODEL_DIRECTOR,
             "redactor": MODEL_REDACTOR,
             "ligero": MODEL_LIGERO,
+            "fallback": MODEL_FALLBACK,
         }
         model = model_map.get(rol, MODEL_LIGERO)
+        timeout = LLM_TIMEOUTS.get(rol, LLM_TIMEOUT)
+        max_tokens = LLM_MAX_TOKENS_POR_ROL.get(rol, LLM_MAX_TOKENS)
 
         return ChatOpenAI(
             model=model,
             api_key=OPENROUTER_API_KEY,
             base_url=OPENROUTER_BASE_URL,
             temperature=LLM_TEMPERATURE,
-            max_tokens=LLM_MAX_TOKENS,
-            timeout=LLM_TIMEOUT,
+            max_tokens=max_tokens,
+            timeout=timeout,
             max_retries=0,
         )
 
+    @staticmethod
+    def _contenido_vacio(respuesta) -> bool:
+        """True si la respuesta no trae texto útil.
+
+        Los modelos de razonamiento pueden consumir todo el presupuesto de
+        tokens en el razonamiento y devolver `content` vacío. Eso NO es una
+        respuesta válida: se trata como fallo para reintentar/fallback.
+        """
+        contenido = getattr(respuesta, "content", "") or ""
+        return not str(contenido).strip()
+
     def _invocar_con_reintentos(self, llm: ChatOpenAI, mensajes: list, rol: str) -> tuple:
         """
-        Invocar LLM con reintentos exponenciales y medición de latencia/tokens.
+        Invocar LLM con reintentos acotados, presupuesto de tiempo y fallback.
+
+        - Cada rol tiene su timeout (config.settings.LLM_TIMEOUTS).
+        - Una respuesta vacía cuenta como fallo (modelos de razonamiento).
+        - Si el proveedor primario falla o excede el timeout, se intenta una vez
+          con `self.llms["fallback"]` (modelo rápido) antes de MockLLM.
         Retorna (respuesta, tokens_entrada, tokens_salida, latencia_ms).
-        Fallback a MockLLM si falla tras todos los reintentos.
         """
         import time as _time
 
@@ -224,19 +248,25 @@ class CAVAAgent:
         ultimo_error = None
         span_id = generar_span_id()
         parent_span_id = getattr(self, "_span_id_padre_actual", None)
+        trace_id = getattr(self, "_trace_id_actual", "")
+        timeout_rol = LLM_TIMEOUTS.get(rol, LLM_TIMEOUT)
+
+        def _medir(resp) -> tuple:
+            usage = getattr(resp, "usage_metadata", None) or {}
+            return usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+
+        def _es_timeout(exc) -> bool:
+            texto = f"{type(exc).__name__} {exc}".lower()
+            return any(k in texto for k in ("timeout", "timed out", "deadline"))
 
         for intento in range(1, LLM_MAX_RETRIES + 1):
             try:
                 respuesta = llm.invoke(mensajes)
+                if self._contenido_vacio(respuesta):
+                    raise ValueError("respuesta vacía (tokens de razonamiento agotados)")
                 latencia_ms = int((_time.time() - inicio) * 1000)
+                tokens_entrada, tokens_salida = _medir(respuesta)
 
-                # Extraer tokens reales de usage_metadata (LangChain ChatOpenAI)
-                usage = getattr(respuesta, "usage_metadata", None) or {}
-                tokens_entrada = usage.get("input_tokens", 0)
-                tokens_salida = usage.get("output_tokens", 0)
-
-                # --- OBSERVABILIDAD: span LLM ---
-                trace_id = getattr(self, "_trace_id_actual", "")
                 log_evento(
                     trace_id=trace_id,
                     span_id=span_id,
@@ -261,13 +291,46 @@ class CAVAAgent:
 
             except Exception as exc:
                 ultimo_error = exc
+                # Si el error fue por timeout, no insistir con el mismo modelo:
+                # saltar directo al fallback acotado.
+                if _es_timeout(exc):
+                    break
                 if intento < LLM_MAX_RETRIES:
-                    _time.sleep(2 ** intento)  # backoff exponencial: 2s, 4s, 8s
-                continue
+                    _time.sleep(LLM_BACKOFF_BASE * (2 ** (intento - 1)))
 
-        # Si falló todo, usar MockLLM como fallback
+        # --- Fallback acotado a un modelo rápido ---
+        llm_fallback = self.llms.get("fallback")
+        if llm_fallback is not None and llm_fallback is not llm:
+            try:
+                respuesta = llm_fallback.invoke(mensajes)
+                if not self._contenido_vacio(respuesta):
+                    latencia_ms = int((_time.time() - inicio) * 1000)
+                    tokens_entrada, tokens_salida = _medir(respuesta)
+                    log_evento(
+                        trace_id=trace_id,
+                        span_id=span_id,
+                        parent_span_id=parent_span_id,
+                        span_kind="LLM",
+                        nombre=f"llm.{rol}.fallback",
+                        duracion_ms=latencia_ms,
+                        atributos={
+                            "llm.model_name": getattr(llm_fallback, "model_name", getattr(llm_fallback, "model", "mock")),
+                            "llm.token_count.prompt": tokens_entrada,
+                            "llm.token_count.completion": tokens_salida,
+                            "llm.rol": rol,
+                            "llm.fallback": True,
+                            "llm.error_primario": f"{type(ultimo_error).__name__}: {ultimo_error}"[:200],
+                        },
+                        exito=True,
+                    )
+                    if self._obs_collector:
+                        self._obs_collector.registrar_llm(tokens_entrada, tokens_salida, latencia_ms, True)
+                    return respuesta, tokens_entrada, tokens_salida, latencia_ms
+            except Exception as exc_fb:
+                ultimo_error = exc_fb
+
+        # Si falló todo, usar MockLLM como fallback final
         latencia_ms = int((_time.time() - inicio) * 1000)
-        trace_id = getattr(self, "_trace_id_actual", "")
         log_evento(
             trace_id=trace_id,
             span_id=span_id,
@@ -1362,6 +1425,7 @@ REGLAS:
         # Reiniciar attrs de observabilidad por turno (trace/span padre se renuevan)
         self._trace_id_actual = ""
         self._span_id_padre_actual = None
+        t0 = time.time()
 
         estado_inicial = AgentState(
             mensaje_usuario=mensaje,
@@ -1372,6 +1436,13 @@ REGLAS:
 
         # Ejecutar grafo con límite de recursión
         resultado = self.grafo.invoke(estado_inicial, config={"recursion_limit": 50})
+
+        # Latencia extremo a extremo (no solo la última llamada LLM)
+        latencia_total_ms = int((time.time() - t0) * 1000)
+        try:
+            resultado["latencia_total_ms"] = latencia_total_ms
+        except Exception:
+            pass
 
         # Construir respuesta visible para el usuario
         ultima_respuesta = self._construir_respuesta_usuario(resultado, mensaje)
@@ -1387,7 +1458,8 @@ REGLAS:
             "estado": resultado,
             "agente_activo": resultado.get("agente_activo"),
             "requiere_aprobacion": resultado.get("requiere_aprobacion_humano", False),
-            "tools_usadas": list(resultado.get("resultados_tools", {}).keys())
+            "tools_usadas": list(resultado.get("resultados_tools", {}).keys()),
+            "latencia_total_ms": latencia_total_ms,
         }
 
     def obtener_estadisticas(self) -> Dict:
