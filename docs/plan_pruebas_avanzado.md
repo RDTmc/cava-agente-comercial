@@ -244,7 +244,10 @@ salida adjunta spans RETRIEVER/LLM/TOOL para auditar cualquier fallo.
   persona/dominio, router de jerga, extracción de `oportunidad_id`, guardrail de
   dominio y retrieval con más recall. Golden de 60.4 % → **98.1 %** (52/53);
   Tool Selection y Parameter Extraction al 100 %; único fallo D08 (retrieval).
-- **Pendiente**: F3 (juez LLM faithfulness/relevance), F4 (caos/degradación),
+- **F3 (hecho)**: juez LLM (`scripts/juez_llm.py`) — Faithfulness 0.997 (100 %
+  sin alucinación en RAG) y Answer Relevance 0.824; calibrado (MAE 0.096,
+  acuerdo 100 %) y con cola de revisión humana de 9 casos. Ver `docs/juez_llm.md`.
+- **Pendiente**: F4 (caos/degradación: 429/503, timeout, distractores, drift),
   F5 (canario/injection indirecta), F6 (gate CI), F7 (ampliar a 150–200 casos),
   y re-ranking/MMR de retrieval si el corpus crece.
 
