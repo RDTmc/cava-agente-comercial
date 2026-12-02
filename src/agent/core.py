@@ -1230,7 +1230,10 @@ class CAVAAgent:
                 "si ya lo hiciste en esta conversación. "
                 "Si te saludan o preguntan si estás operativo, confirma que estás activo y "
                 "ofrece acciones útiles (importar leads, consultar ficha de empresa, "
-                "revisar pipeline, generar propuesta)."
+                "revisar pipeline, generar propuesta). "
+                "NUNCA afirmes haber ejecutado acciones (enviar correos, actualizar el "
+                "CRM, importar datos): esas acciones requieren confirmación explícita "
+                "del usuario y las ejecuta el sistema, no tú."
             )
             llm = self.llms["orquestador"]
             rol = "orquestador"

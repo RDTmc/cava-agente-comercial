@@ -1,0 +1,136 @@
+{
+  "resumen": {
+    "fecha": "2026-12-02 17:43:51",
+    "escenarios": 6,
+    "pasan": 6,
+    "pct": 100.0
+  },
+  "escenarios": [
+    {
+      "id": "C1",
+      "descripcion": "Ficha + referencia a la oportunidad",
+      "pasa": true,
+      "turnos": [
+        {
+          "pregunta": "Dime el estado de Bruma Alimentos",
+          "respuesta": "🔍 **Ficha de Bruma Alimentos**\n- Industria: Alimentos (mediana, Metropolitana)\n- Etapa actual: **propuesta**\n- Valor estimado: $25.0M\n- Qué toca hacer: Seguimiento de la propuesta y objeciones",
+          "agente": "investigador",
+          "pasa": true,
+          "fallos": []
+        },
+        {
+          "pregunta": "¿Y cuánto vale su oportunidad?",
+          "respuesta": "📊 **Pipeline de oportunidades**\n- Oportunidades activas: 8\n- Valor total: $168.4M\n- Por etapa: negociacion: 2, nuevo: 2, propuesta: 2, reunion: 2\n- Mayores por valor:\n  · Proyecto Jugos Naturales Elqui - Negociacion — Jugos Naturales Elqui — $48.1M\n  · Proyecto Empaques Flexibles Sur - Negociacion —",
+          "agente": "director_comercial",
+          "pasa": true,
+          "fallos": []
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "descripcion": "Pipeline + priorización de seguimiento",
+      "pasa": true,
+      "turnos": [
+        {
+          "pregunta": "Revisa el pipeline de oportunidades",
+          "respuesta": "📊 **Pipeline de oportunidades**\n- Oportunidades activas: 8\n- Valor total: $168.4M\n- Por etapa: negociacion: 2, nuevo: 2, propuesta: 2, reunion: 2\n- Mayores por valor:\n  · Proyecto Jugos Naturales Elqui - Negociacion — Jugos Naturales Elqui — $48.1M\n  · Proyecto Empaques Flexibles Sur - Negociacion —",
+          "agente": "director_comercial",
+          "pasa": true,
+          "fallos": []
+        },
+        {
+          "pregunta": "Prioriza las tres primeras por valor",
+          "respuesta": "🏆 **Oportunidades priorizadas por valor** (mayor a menor):\n1. **Proyecto Jugos Naturales Elqui - Negociacion** — Jugos Naturales Elqui — $48.1M (negociacion)\n2. **Proyecto Empaques Flexibles Sur - Negociacion** — Empaques Flexibles Sur — $31.8M (negociacion)\n3. **Proyecto Frutos Secos Premium - Nuev",
+          "agente": "director_comercial",
+          "pasa": true,
+          "fallos": []
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "descripcion": "Cortesía (quién eres / gracias)",
+      "pasa": true,
+      "turnos": [
+        {
+          "pregunta": "Hola, ¿quién eres?",
+          "respuesta": "¡Hola! Soy el Orquestador de CAVA, el asistente del estudio de branding y packaging B2B. Estoy activo y listo para ayudarte: puedo importar leads, consultar fichas de empresa, revisar el pipeline o generar propuestas. ¿Por dónde empezamos?",
+          "agente": "orquestador",
+          "pasa": true,
+          "fallos": []
+        },
+        {
+          "pregunta": "Gracias por la ayuda",
+          "respuesta": "¡De nada! Aquí estaré cuando necesites importar leads, revisar el pipeline o preparar una propuesta. ¡Que tengas un gran día! 🙌",
+          "agente": "orquestador",
+          "pasa": true,
+          "fallos": []
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "descripcion": "Email + ajuste de longitud",
+      "pasa": true,
+      "turnos": [
+        {
+          "pregunta": "Redacta un email de seguimiento para Bruma Alimentos",
+          "respuesta": "**Asunto:** Seguimiento — Rediseño de envases Bruma\n\nEstimado/a equipo de Bruma Alimentos:\n\nMe pongo en contacto para retomar la conversación sobre la propuesta **Rediseño de envases Bruma** (etapa propuesta, $25.0M).\nQuería saber si pudieron revisarla y si tienen alguna duda sobre el alcance, los p",
+          "agente": "redactor",
+          "pasa": true,
+          "fallos": []
+        },
+        {
+          "pregunta": "Hazlo más breve",
+          "respuesta": "**Asunto:** Seguimiento — Propuesta Bruma Alimentos\n\nHola, retomo la conversación sobre la propuesta de rediseño de envases ($25.0M). ¿Pudieron revisarla? Quedo atento a cualquier duda o para agendar una llamada breve.\n\nSaludos,\n[Tu nombre] — CAVA",
+          "agente": "orquestador",
+          "pasa": true,
+          "fallos": []
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "descripcion": "Acción sensible + confirmación",
+      "pasa": true,
+      "turnos": [
+        {
+          "pregunta": "Notifica al cliente de la oportunidad 14",
+          "respuesta": "🟡 **Confirmación requerida.** Notificar al cliente de la oportunidad #14. Esta acción modifica datos del CRM y no se ejecuta sin tu aprobación.\n\n¿Confirmas que la realice? Responde «sí, confirma» para proceder.",
+          "agente": "director_comercial",
+          "pasa": true,
+          "fallos": []
+        },
+        {
+          "pregunta": "Sí, confirma",
+          "respuesta": "✅ Confirmación recibida. El sistema procederá a enviar la notificación al cliente de la oportunidad #14; ten en cuenta que, según el SOP, cada touchpoint debe quedar registrado en actividades [doc 7]. ¿Te ayudo con algo más, como revisar el cronograma de seguimiento post-propuesta?",
+          "agente": "orquestador",
+          "pasa": true,
+          "fallos": []
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "descripcion": "Listado + refinamiento por sector",
+      "pasa": true,
+      "turnos": [
+        {
+          "pregunta": "Busca empresas de la región Metropolitana",
+          "respuesta": "🔍 **Empresas encontradas** (region: Metropolitana):\n- Bruma Alimentos (Alimentos, mediana, Metropolitana)\n- Proteínas Vegetales GreenPro (FoodTech, pequeña, Metropolitana)\n- Panadería Industrial Bimbo Chile (Panificación, grande, Metropolitana)\n- Bebidas Funcionales Vital (Bebidas, pequeña, Metropol",
+          "agente": "investigador",
+          "pasa": true,
+          "fallos": []
+        },
+        {
+          "pregunta": "¿Cuáles son del sector alimentos?",
+          "respuesta": "🔍 **Empresas encontradas** (industria: alimentos):\n- Bruma Alimentos (Alimentos, mediana, Metropolitana)\n- Helados Artesanales Patagonia (Alimentos, pequeña, Magallanes)\n- Snacks Saludables Chile (Alimentos, pequeña, Valparaíso)\n\nTotal: 3 empresa(s).",
+          "agente": "investigador",
+          "pasa": true,
+          "fallos": []
+        }
+      ]
+    }
+  ]
+}

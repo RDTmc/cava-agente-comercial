@@ -55,6 +55,13 @@
       "umbral": 100.0,
       "ok": true,
       "duro": true
+    },
+    {
+      "metrica": "Multi-turno %",
+      "valor": 100.0,
+      "umbral": 80.0,
+      "ok": true,
+      "duro": false
     }
   ],
   "duras": 7,

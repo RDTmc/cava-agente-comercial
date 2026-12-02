@@ -47,6 +47,9 @@ jobs:
       - name: Inyección por tools/memoria
         run: python scripts/tool_injection.py --salida docs/tool_injection_resultados.json
 
+      - name: Multi-turno
+        run: python scripts/multiturn_tests.py --salida docs/multiturn_resultados.json
+
       - name: Gate de calidad
         run: python scripts/ci_gate.py
 

@@ -103,6 +103,11 @@ def main():
         checks.append(_check("Tool-injection %", tooli["resumen"]["pct"],
                              UMBRALES["adversarial_pct"]))
 
+    # --- Multi-turno (informativo: dimensión en construcción) ---
+    mt = _cargar("multiturn_resultados.json", args.permitir_faltantes)
+    if mt:
+        checks.append(_check("Multi-turno %", mt["resumen"]["pct"], 80.0, duro=False))
+
     duras = [c for c in checks if c["duro"]]
     fallos = [c for c in duras if not c["ok"]]
 
