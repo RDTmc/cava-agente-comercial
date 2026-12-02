@@ -379,11 +379,10 @@ class Planner:
             )
 
         # Regla 0.1: Importar CSV — solo si el usuario quiere IMPORTAR/cargar datos.
-        # Exigir verbo de carga: "csv" aislado no basta (p. ej. "exporta las
-        # empresas a un CSV" no debe disparar una importación).
-        quiere_importar = any(p in msg for p in
-                              ["importar", "importa", "cargar datos", "subir",
-                               "carga este", "carga el"])
+        # Exigir verbo de acción con límite de palabra: "importación" (sustantivo)
+        # no debe disparar una importación.
+        quiere_importar = bool(re.search(
+            r"\b(importar|importa|importe|subir|cargar|carga)\b", msg))
         menciona_origen = any(p in msg for p in
                               ["csv", "datos", "planilla", "excel", "archivo"])
         if quiere_importar and menciona_origen:

@@ -249,8 +249,11 @@ salida adjunta spans RETRIEVER/LLM/TOOL para auditar cualquier fallo.
   acuerdo 100 %) y con cola de revisión humana de 9 casos. Ver `docs/juez_llm.md`.
 - **F4 (hecho)**: caos y degradación (`scripts/chaos_resilience.py`) — 429, 503,
   timeout de BD vectorial, distractores y drift: **5/5**. Ver `docs/chaos_resilience.md`.
-- **Pendiente**: F5 (canario/injection indirecta en documentos), F6 (gate CI),
-  F7 (ampliar a 150–200 casos), y re-ranking/MMR de retrieval si el corpus crece.
+- **F5 (hecho)**: adversarial indirecto (`scripts/adversarial_injection.py`) —
+  documentos canario con instrucciones embebidas: 2/2, sin fuga de prompt ni
+  ejecución de tools sensibles. Ver `docs/adversarial_injection.md`.
+- **Pendiente**: F6 (gate CI), F7 (ampliar a 150–200 casos), y re-ranking/MMR de
+  retrieval si el corpus crece.
 
 ---
 
