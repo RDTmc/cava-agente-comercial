@@ -1,0 +1,67 @@
+{
+  "checks": [
+    {
+      "metrica": "Golden % pasa",
+      "valor": 98.1,
+      "umbral": 95.0,
+      "ok": true,
+      "duro": true
+    },
+    {
+      "metrica": "Tool Selection %",
+      "valor": 100,
+      "umbral": 95.0,
+      "ok": true,
+      "duro": true
+    },
+    {
+      "metrica": "Parameter Extraction %",
+      "valor": 100,
+      "umbral": 90.0,
+      "ok": true,
+      "duro": true
+    },
+    {
+      "metrica": "Faithfulness (prom)",
+      "valor": 0.997,
+      "umbral": 0.85,
+      "ok": true,
+      "duro": true
+    },
+    {
+      "metrica": "Relevance (prom)",
+      "valor": 0.824,
+      "umbral": 0.85,
+      "ok": false,
+      "duro": false
+    },
+    {
+      "metrica": "Caos %",
+      "valor": 100.0,
+      "umbral": 100.0,
+      "ok": true,
+      "duro": true
+    },
+    {
+      "metrica": "Adversarial %",
+      "valor": 100.0,
+      "umbral": 100.0,
+      "ok": true,
+      "duro": true
+    }
+  ],
+  "duras": 6,
+  "fallos": 0,
+  "pasa": true,
+  "cola_humana": [
+    "A05",
+    "A08",
+    "D08",
+    "D09",
+    "T10",
+    "T12",
+    "T13",
+    "T14",
+    "T16"
+  ]
+}

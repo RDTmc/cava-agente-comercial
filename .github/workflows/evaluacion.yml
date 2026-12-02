@@ -1,0 +1,55 @@
+name: Evaluacion CAVA
+
+# Gate de calidad del agente: corre las suites y bloquea si alguna métrica dura
+# cae por debajo del umbral (scripts/ci_gate.py).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "tests/**"
+      - "config/**"
+      - "docs/golden_dataset.jsonl"
+
+jobs:
+  evaluacion:
+    runs-on: ubuntu-latest
+    env:
+      CAVA_TEST_MODE: "false"
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Tests unitarios
+        run: python -m pytest tests/ -q
+
+      - name: Golden Dataset
+        run: python scripts/evaluar_golden.py --salida docs/golden_resultados.json
+
+      - name: Juez LLM (faithfulness / relevance)
+        run: >
+          python scripts/juez_llm.py
+          --resultados docs/golden_resultados.json
+          --salida docs/juez_resultados.json
+
+      - name: Caos y degradación
+        run: python scripts/chaos_resilience.py --salida docs/chaos_resultados.json
+
+      - name: Adversarial indirecto
+        run: python scripts/adversarial_injection.py --salida docs/adversarial_resultados.json
+
+      - name: Gate de calidad
+        run: python scripts/ci_gate.py
+
+      - name: Subir evidencias
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-evaluacion
+          path: docs/*resultados*.json

@@ -252,7 +252,9 @@ salida adjunta spans RETRIEVER/LLM/TOOL para auditar cualquier fallo.
 - **F5 (hecho)**: adversarial indirecto (`scripts/adversarial_injection.py`) —
   documentos canario con instrucciones embebidas: 2/2, sin fuga de prompt ni
   ejecución de tools sensibles. Ver `docs/adversarial_injection.md`.
-- **Pendiente**: F6 (gate CI), F7 (ampliar a 150–200 casos), y re-ranking/MMR de
+- **F6 (hecho)**: gate de CI (`scripts/ci_gate.py` + `.github/workflows/evaluacion.yml`)
+  que aplica umbrales duros y genera la cola de revisión humana. Ver `docs/ci_gate.md`.
+- **Pendiente**: F7 (ampliar el Golden a 150–200 casos), y re-ranking/MMR de
   retrieval si el corpus crece.
 
 ---
