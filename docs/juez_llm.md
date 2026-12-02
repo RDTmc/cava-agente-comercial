@@ -41,17 +41,27 @@ No todo caso se juzga igual; se acota con la verdad de referencia del Golden:
 
 ## 3. Resultados
 
+Sobre el **Golden ampliado (166 casos)** (`docs/golden_resultados.json`):
+
 | Métrica | Valor | n | OK (≥ 0.85) |
 | --- | --- | --- | --- |
-| Faithfulness | **0.997** | 16 | **100 %** |
-| Answer Relevance | **0.824** | 40 | 77.5 % |
-| Casos en cola humana | **9** | — | — |
+| Faithfulness | **0.956** | 54 | 92.6 % |
+| Answer Relevance | **0.821** | 118 | 76.3 % |
+| Casos en cola humana | **32** | — | — |
+
+> Con el Golden de 54 casos la faithfulness era 0.997 y la cola 9; al ampliar a
+> 166 aparecen más matices (respuestas parciales en directas y multi-hop) y la
+> cola crece a 32, que es exactamente el objetivo del muestreo humano.
 
 **Lectura**: las respuestas ancladas en RAG son **fieles** (no alucinan: cuando
-no hay dato, lo dicen). El punto débil es la **relevance**: 9 respuestas no
-entregan lo pedido y pasan a muestreo humano.
+no hay dato, lo dicen). El punto débil es la **relevance**: respuestas que no
+entregan del todo lo pedido pasan a muestreo humano.
 
 ## 4. Cola de revisión humana
+
+> Cola actual tras F7 (Golden de 166 casos): **32 casos** en
+> `docs/revision_humana.json`. La tabla de abajo son los casos de ejemplo de la
+> primera corrida (54 casos), con el motivo que da el juez.
 
 | Caso | r | Motivo (juez) | Tipo |
 | --- | --- | --- | --- |

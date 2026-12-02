@@ -392,6 +392,18 @@ class Planner:
                 confianza=0.95
             )
 
+        # Regla 0.15: Actualizar/cambiar datos de CRM (acción sensible, va gated).
+        # Debe ir antes que la regla de ficha/estado para no confundir
+        # "actualiza el estado de X" con "en qué estado está X".
+        if (re.search(r"\b(actualiza|actualizar|cambia|cambiar)\b", msg)
+                and any(k in msg for k in ["oportunidad", "etapa", "estado",
+                                           "lead", "empresa", "cliente"])):
+            return DecisionAgente(
+                agente="director_comercial",
+                razon="Mensaje requiere actualizar datos del CRM",
+                confianza=0.85
+            )
+
         # Regla 0.2: Validación de políticas comerciales
         if (any(p in msg for p in ["valida", "validar", "validación", "validacion"])
                 and any(p in msg for p in ["polic", "descuento", "términos",
@@ -402,8 +414,10 @@ class Planner:
                 confianza=0.85
             )
 
-        # Regla 0.3: Calcular score/calificación de un lead
-        if "score" in msg or "puntaje" in msg or "califica" in msg:
+        # Regla 0.3: Calcular score/calificación de un lead (requiere verbo de
+        # cálculo; "¿qué puntaje..." es una consulta de conocimiento, no un cálculo).
+        if re.search(r"(calcula|calcular|calculame|calificame|punt[uú]a|"
+                     r"score\s+(?:de|del|para))", msg):
             return DecisionAgente(
                 agente="investigador",
                 razon="Mensaje requiere calcular el score del lead (BANT)",
@@ -429,7 +443,7 @@ class Planner:
             "que pasos", "qué dice la", "que dice la", "según el", "segun el",
             "qué caso", "que caso", "caso de estudio", "rango de",
             "qué diferenciador", "que diferenciador", "qué resultado",
-            "que resultado", "qué ventaja", "que ventaja",
+            "que resultado", "qué ventaja", "que ventaja", "puntaje", "bant",
         ])
         accion_redaccion = any(p in msg for p in [
             "genera", "generar", "redacta", "redactar", "crea", "crear",
@@ -513,19 +527,8 @@ class Planner:
                 confianza=0.9
             )
 
-        # Regla 2: Investigador — investigación de empresas, leads, mercado
-        palabras_investigador = [
-            "investig", "buscar", "analiz", "empresa", "mercado", "competencia",
-            "lead", "cliente potencial", "prospecto", "industria", "sector"
-        ]
-        if any(p in msg for p in palabras_investigador):
-            return DecisionAgente(
-                agente="investigador",
-                razon="Mensaje requiere investigación de empresa/lead/mercado",
-                confianza=0.85
-            )
-
-        # Regla 3: Redactor — propuestas, emails, documentos
+        # Regla 2: Redactor — propuestas, emails, documentos. Tiene prioridad
+        # sobre la investigación cuando el usuario pide explícitamente redactar.
         palabras_redactor = [
             "propuesta", "redact", "email", "documento", "escribir",
             "plantilla", "borrador", "presentación"
@@ -534,6 +537,18 @@ class Planner:
             return DecisionAgente(
                 agente="redactor",
                 razon="Mensaje requiere redacción de propuesta/documento/email",
+                confianza=0.85
+            )
+
+        # Regla 3: Investigador — investigación de empresas, leads, mercado
+        palabras_investigador = [
+            "investig", "buscar", "analiz", "empresa", "mercado", "competencia",
+            "lead", "cliente potencial", "prospecto", "industria", "sector"
+        ]
+        if any(p in msg for p in palabras_investigador):
+            return DecisionAgente(
+                agente="investigador",
+                razon="Mensaje requiere investigación de empresa/lead/mercado",
                 confianza=0.85
             )
 

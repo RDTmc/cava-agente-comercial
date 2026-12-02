@@ -475,6 +475,22 @@ class CAVAAgent:
         
         agente = decision.agente
         razon = decision.razon
+
+        # Guardrail general: si el ruteo es genérico (orquestador) y no hay
+        # contexto cercano, la consulta no tiene soporte -> rechazo amable.
+        if agente == "orquestador" and self._es_consulta_sin_soporte(
+                state.mensaje_usuario, state.contexto_recuperado):
+            state.resultados_tools["redaccion"] = {"texto": (
+                "No tengo esa información: está fuera del ámbito de CAVA "
+                "(branding y packaging B2B) o no está en mi base de conocimiento. "
+                "Puedo ayudarte con leads, fichas de empresa, pipeline, "
+                "propuestas o casos de estudio.")}
+            state.plan_actual = []
+            state.tarea_completada = True
+            state.historial_mensajes.append(
+                AIMessage(content="[DOMINIO] Consulta sin soporte en la base")
+            )
+            return state
         
         # Construir plan según el agente decidido
         if agente == "validador":
@@ -708,6 +724,39 @@ class CAVAAgent:
         return any(t in low for t in TEMAS_FUERA_DOMINIO)
 
     @staticmethod
+    def _es_consulta_sin_soporte(mensaje: str, contexto) -> bool:
+        """Consulta interrogativa fuera del dominio y sin contexto recuperado.
+
+        Generaliza el guardrail de dominio: si no se recuperó conocimiento y la
+        pregunta no tiene intención de CAVA/CRM, se rechaza en vez de dejar que
+        el LLM responda con conocimiento paramétrico (alucinación).
+        """
+        low = (mensaje or "").lower().strip()
+        # Solo hay soporte real si algún documento está cerca (< 0.7 de distancia).
+        fuerte = any((d.get("distancia") or 1.0) < 0.7 for d in (contexto or []))
+        if fuerte:
+            return False
+        cortesias = ["hola", "buenas", "gracias", "quién eres", "quien eres",
+                     "en qué puedes", "en que puedes", "estás operativo",
+                     "estas operativo", "ayudas", "ayuda"]
+        if any(c in low for c in cortesias):
+            return False
+        dominio = [
+            "cava", "lead", "empresa", "oportunidad", "pipeline", "crm",
+            "cliente", "propuesta", "email", "correo", "caso", "informe",
+            "política", "politica", "sop", "packaging", "branding", "rebranding",
+            "precio", "presupuesto", "score", "contacto", "etapa", "ficha",
+            "ventas", "proyecto", "marca", "diseño", "diseno", "fee",
+        ]
+        if any(d in low for d in dominio):
+            return False
+        interrogativo = low.endswith("?") or any(
+            q in low for q in ["cuál", "cual", "quién", "quien", "cuánto",
+                               "cuanto", "cómo ", "como ", "qué ", "que ",
+                               "dónde", "donde", "por qué", "por que"])
+        return interrogativo
+
+    @staticmethod
     def _extraer_id_oportunidad(mensaje: str) -> Optional[int]:
         """Extraer el ID de una oportunidad mencionada en el texto.
 
@@ -810,6 +859,17 @@ class CAVAAgent:
                 elif paso.agente == "investigador":
                     # Ejecutar lógica investigador (usar tools internamente)
                     resultado = self._ejecutar_investigacion(state)
+                    if (isinstance(resultado, dict)
+                            and resultado.get("estado") == "sin_criterios_busqueda"
+                            and (state.contexto_recuperado or state.hechos_relevantes)):
+                        # Fallback: sin criterios de CRM, responder con el
+                        # conocimiento recuperado (RAG) en vez de "no encontré".
+                        red = self._ejecutar_redaccion(
+                            {"consulta": state.mensaje_usuario}, state)
+                        if isinstance(red, dict) and red.get("texto"):
+                            state.resultados_tools["redaccion"] = red
+                            paso.completado = True
+                            continue
                     state.resultados_tools["investigacion"] = resultado
                     paso.completado = True
                 elif paso.agente == "director_comercial":
@@ -896,7 +956,7 @@ class CAVAAgent:
             return {"lead": lead_info, "casos_similares": [], "nombre_empresa_buscado": nombre_empresa}
 
         # Detectar sector/industria
-        for keyword in ["alimentos", "tecnología", "tecnologia", "retail", "salud", "construcción", "construccion", "educación", "educacion", "finanzas", "inmobiliaria", "automotriz", "energía", "energia", "telecomunicaciones"]:
+        for keyword in ["alimentos", "tecnología", "tecnologia", "retail", "salud", "construcción", "construccion", "educación", "educacion", "finanzas", "inmobiliaria", "automotriz", "energía", "energia", "telecomunicaciones", "packaging", "bebidas", "lácteos", "lacteos", "agroindustria"]:
             if keyword in mensaje.lower():
                 filtros["industria"] = keyword
                 break

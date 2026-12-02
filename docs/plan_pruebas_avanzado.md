@@ -254,8 +254,12 @@ salida adjunta spans RETRIEVER/LLM/TOOL para auditar cualquier fallo.
   ejecución de tools sensibles. Ver `docs/adversarial_injection.md`.
 - **F6 (hecho)**: gate de CI (`scripts/ci_gate.py` + `.github/workflows/evaluacion.yml`)
   que aplica umbrales duros y genera la cola de revisión humana. Ver `docs/ci_gate.md`.
-- **Pendiente**: F7 (ampliar el Golden a 150–200 casos), y re-ranking/MMR de
-  retrieval si el corpus crece.
+- **F7 (hecho)**: Golden ampliado 54 → **166 casos** (100 %, tool/param 100 %,
+  recall 0.917). Ampliar destapó y corrigió 6 causas raíz (guardrail de dominio
+  generalizado, regla de score, prioridad de redacción, regla de actualización,
+  fallback RAG del investigador, sectores). Ver `docs/golden_ampliado.md`.
+- **Plan completo (F0–F7)**. Opcional: re-ranking/MMR de retrieval si el corpus
+  crece; inyección indirecta en resultados de tools; más canarios adversariales.
 
 ---
 

@@ -2,7 +2,7 @@
   "checks": [
     {
       "metrica": "Golden % pasa",
-      "valor": 98.1,
+      "valor": 100.0,
       "umbral": 95.0,
       "ok": true,
       "duro": true
@@ -23,14 +23,14 @@
     },
     {
       "metrica": "Faithfulness (prom)",
-      "valor": 0.997,
+      "valor": 0.956,
       "umbral": 0.85,
       "ok": true,
       "duro": true
     },
     {
       "metrica": "Relevance (prom)",
-      "valor": 0.824,
+      "valor": 0.821,
       "umbral": 0.85,
       "ok": false,
       "duro": false
@@ -54,14 +54,37 @@
   "fallos": 0,
   "pasa": true,
   "cola_humana": [
+    "A04",
     "A05",
     "A08",
-    "D08",
-    "D09",
-    "T10",
+    "A12",
+    "A13",
+    "A17",
+    "A18",
+    "A19",
+    "A20",
+    "A22",
+    "A23",
+    "D11",
+    "D26",
+    "D29",
+    "D30",
+    "D34",
+    "M08",
+    "T01",
+    "T11",
     "T12",
     "T13",
     "T14",
-    "T16"
+    "T15",
+    "T16",
+    "T22",
+    "T28",
+    "T31",
+    "T32",
+    "T33",
+    "T34",
+    "T36",
+    "T37"
   ]
 }
