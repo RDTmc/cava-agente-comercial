@@ -164,10 +164,13 @@ degradación silenciosa.
   tools/memoria semántica (12/12).
 - **Privacidad:** los datos del CRM son **sintéticos** (no hay PII real); las
   consultas de datos personales van a **revisión humana**.
-- **Normativa:** el diseño se alinea con la **Ley N° 19.628** de protección de
-  la vida privada y su reforma **Ley N° 21.719**, con **ISO/IEC 42001** (gestión
-  de IA) y el **NIST AI RMF**; los riesgos de LLM siguen el **OWASP Top 10 for
-  LLM Applications**.
+- **Normativa y marcos vigentes (contraste 2025–2026):** el diseño se contrasta
+  con la **Ley N° 19.628** de protección de la vida privada y su reforma **Ley
+  N° 21.719** (2024, con **vigencia desde el 1 de diciembre de 2026**), con
+  **ISO/IEC 42001** (gestión de IA), y con marcos actualizados: el **OWASP Top 10
+  for LLM Applications 2025** y el **OWASP Agentic Top 10 2026**, la **revisión
+  del NIST AI RMF (2026)** y su **perfil de IA generativa NIST AI 600-1 (2024)**,
+  y las **convenciones semánticas de IA generativa de OpenTelemetry (2025)**.
 - **Uso responsable:** el agente admite incertidumbre (no inventa), cita fuentes
   `[doc N]` y deriva acciones sensibles a aprobación humana.
 
@@ -208,6 +211,11 @@ Es, S., James, J., Espinosa-Anke, L., & Schockaert, S. (2023). *RAGAS: Automated
 evaluation of retrieval augmented generation*. arXiv.
 https://arxiv.org/abs/2309.15217
 
+European Parliament and Council of the European Union. (2024). *Regulation (EU)
+2024/1689 laying down harmonised rules on artificial intelligence (AI Act)*.
+Official Journal of the European Union.
+https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+
 International Organization for Standardization. (2023). *ISO/IEC 42001:2023 —
 Information technology — Artificial intelligence — Management system*.
 
@@ -222,14 +230,32 @@ Ministerio Secretaría General de la Presidencia. (1999). *Ley N° 19.628 sobre
 protección de la vida privada*. Biblioteca del Congreso Nacional de Chile.
 https://www.bcn.cl/leychile/navegar?idNorma=141599
 
-NIST. (2023). *Artificial Intelligence Risk Management Framework (AI RMF 1.0)*.
-https://doi.org/10.6028/NIST.AI.100-1
+Ministerio Secretaría General de la Presidencia. (2024). *Ley N° 21.719 que
+modifica la Ley N° 19.628 sobre protección de datos personales* (vigencia: 1 de
+diciembre de 2026). Biblioteca del Congreso Nacional de Chile.
+https://www.bcn.cl/leychile
+
+National Institute of Standards and Technology. (2023). *Artificial Intelligence
+Risk Management Framework (AI RMF 1.0)*. https://doi.org/10.6028/NIST.AI.100-1
+
+National Institute of Standards and Technology. (2024). *Artificial Intelligence
+Risk Management Framework: Generative Artificial Intelligence Profile* (NIST AI
+600-1). https://doi.org/10.6028/NIST.AI.600-1
+
+National Institute of Standards and Technology. (2026). *Concept note: AI RMF
+Profile on Trustworthy AI in Critical Infrastructure*. https://www.nist.gov/itl/ai-risk-management-framework
 
 OpenTelemetry Authors. (2024). *OpenTelemetry documentation*.
 https://opentelemetry.io/docs/
 
-OWASP. (2023). *OWASP Top 10 for Large Language Model Applications*.
-https://owasp.org/www-project-top-10-for-large-language-model-applications/
+OpenTelemetry Authors. (2025). *Generative AI semantic conventions*.
+https://github.com/open-telemetry/semantic-conventions-genai
+
+OWASP GenAI Security Project. (2025). *OWASP Top 10 for Large Language Model
+Applications 2025*. https://genai.owasp.org/llm-top-10/
+
+OWASP GenAI Security Project. (2026). *OWASP Agentic Top 10 2026*.
+https://genai.owasp.org/agentic-top-10/
 
 Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using
 Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP 2019*.
