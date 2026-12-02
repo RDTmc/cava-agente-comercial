@@ -671,6 +671,44 @@ class CAVAAgent:
         state.tarea_completada = True
         return state
 
+    def _ejecutar_db_con_span(self, state: AgentState, tool_name: str, fn, **kwargs):
+        """Ejecutar una consulta directa a la BD emitiendo span TOOL.
+
+        Las ramas de sector/región/etapa de `_ejecutar_investigacion` consultan
+        la BD sin pasar por una tool de LangChain. Sin este helper no dejaban
+        rastro TOOL en el trace, lo que rompía la trazabilidad de H02.
+        """
+        span_id = generar_span_id()
+        inicio = time.time()
+        exito = True
+        error_msg = None
+        try:
+            return fn(**kwargs)
+        except Exception as exc:
+            exito = False
+            error_msg = str(exc)
+            raise
+        finally:
+            duracion_ms = int((time.time() - inicio) * 1000)
+            log_evento(
+                trace_id=state.trace_id,
+                span_id=span_id,
+                parent_span_id=state.span_id_actual,
+                span_kind="TOOL",
+                nombre=f"tool.{tool_name}",
+                duracion_ms=duracion_ms,
+                atributos={
+                    "tool.name": tool_name,
+                    "tool.argumentos": {k: str(v)[:200] for k, v in kwargs.items()},
+                },
+                exito=exito,
+                error=error_msg,
+            )
+            if self._obs_collector:
+                self._obs_collector.registrar_tool(exito)
+                if not exito:
+                    self._obs_collector.errores += 1
+
     def _ejecutar_investigacion(self, state: AgentState) -> Dict:
         """Lógica simplificada de investigación usando tools."""
         # Usar tools directamente
@@ -706,7 +744,10 @@ class CAVAAgent:
                 break
 
         if filtros:
-            empresas = self.db.buscar_empresas(filtros=filtros, limite=10)
+            empresas = self._ejecutar_db_con_span(
+                state, "buscar_empresas", self.db.buscar_empresas,
+                filtros=filtros, limite=10,
+            )
             return {"empresas": empresas, "filtros": filtros, "total": len(empresas)}
 
         # Detectar etapa de oportunidad
@@ -717,14 +758,19 @@ class CAVAAgent:
                 etapa_detectada = ek
                 break
         if etapa_detectada:
-            oportunidades = self.db.obtener_pipeline(etapa=etapa_detectada)
+            oportunidades = self._ejecutar_db_con_span(
+                state, "obtener_pipeline", self.db.obtener_pipeline,
+                etapa=etapa_detectada,
+            )
             return {"oportunidades_etapa": oportunidades, "etapa": etapa_detectada, "total": len(oportunidades)}
 
         return {"estado": "sin_criterios_busqueda"}
 
     def _ejecutar_director_comercial(self, state: AgentState) -> Dict:
         """Lógica simplificada de director comercial."""
-        pipeline = self.db.obtener_pipeline()
+        pipeline = self._ejecutar_db_con_span(
+            state, "obtener_pipeline", self.db.obtener_pipeline
+        )
         return {"pipeline_revisado": len(pipeline), "acciones_sugeridas": ["seguimiento", "propuesta"]}
 
     def _ejecutar_redaccion(self, tarea: Dict, state: AgentState) -> Dict:
