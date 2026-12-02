@@ -258,8 +258,11 @@ salida adjunta spans RETRIEVER/LLM/TOOL para auditar cualquier fallo.
   recall 0.917). Ampliar destapó y corrigió 6 causas raíz (guardrail de dominio
   generalizado, regla de score, prioridad de redacción, regla de actualización,
   fallback RAG del investigador, sectores). Ver `docs/golden_ampliado.md`.
-- **Plan completo (F0–F7)**. Opcional: re-ranking/MMR de retrieval si el corpus
-  crece; inyección indirecta en resultados de tools; más canarios adversariales.
+- **Mejora #1 (hecho)**: cierre del ciclo de acciones/tools
+  (`docs/acciones_tools.md`): ofrecer acciones sensibles con **detalle** y
+  renderizar resultados de `validar_politica`/`exportar_csv`. +13 tests (79).
+  Opcional: re-ranking/MMR de retrieval si el corpus crece; inyección indirecta
+  en resultados de tools; más canarios adversariales.
 
 ---
 

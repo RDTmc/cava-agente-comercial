@@ -493,7 +493,33 @@ class CAVAAgent:
             return state
         
         # Construir plan según el agente decidido
-        if agente == "validador":
+        if agente == "actualizador":
+            opp_id = self._extraer_id_oportunidad(state.mensaje_usuario)
+            etapa = self._extraer_etapa(state.mensaje_usuario)
+            cambios = {"etapa": etapa} if etapa else {}
+            state.plan_actual = [PlanStep(
+                tipo=TipoPaso.HERRAMIENTA,
+                herramienta="actualizar_crm",
+                agente="director_comercial",
+                descripcion=("Actualizar la oportunidad"
+                             + (f" #{opp_id}" if opp_id else "")
+                             + (f" a la etapa «{etapa}»" if etapa else "")),
+                argumentos={"accion": "actualizar_oportunidad",
+                            "datos": {"oportunidad_id": opp_id, "cambios": cambios}},
+                prioridad=PrioridadPaso.ALTA
+            )]
+        elif agente == "notificador":
+            opp_id = self._extraer_id_oportunidad(state.mensaje_usuario)
+            state.plan_actual = [PlanStep(
+                tipo=TipoPaso.HERRAMIENTA,
+                herramienta="notificar_cliente",
+                agente="director_comercial",
+                descripcion=(f"Notificar al cliente de la oportunidad #{opp_id}"
+                             if opp_id else "Notificar al cliente"),
+                argumentos=({"oportunidad_id": opp_id} if opp_id else {}),
+                prioridad=PrioridadPaso.ALTA
+            )]
+        elif agente == "validador":
             tipo_validacion = "propuesta"
             for tv in ["descuento", "alcance", "terminos", "términos",
                        "contrato", "propuesta"]:
@@ -718,6 +744,24 @@ class CAVAAgent:
         return None
 
     @staticmethod
+    def _extraer_etapa(mensaje: str) -> Optional[str]:
+        """Extraer la etapa de oportunidad mencionada en el texto."""
+        low = (mensaje or "").lower()
+        mapa = {
+            "cerrado_ganado": ["ganada", "ganado", "cerrado ganado", "cerrar ganada"],
+            "cerrado_perdido": ["perdida", "perdido", "cerrado perdido"],
+            "negociacion": ["negociacion", "negociación"],
+            "propuesta": ["propuesta"],
+            "reunion": ["reunion", "reunión"],
+            "contactado": ["contactado", "contactada"],
+            "nuevo": ["nuevo", "nueva"],
+        }
+        for etapa, claves in mapa.items():
+            if any(c in low for c in claves):
+                return etapa
+        return None
+
+    @staticmethod
     def _es_fuera_de_dominio(mensaje: str) -> bool:
         """True si el mensaje trata un tema claramente ajeno al negocio."""
         low = (mensaje or "").lower()
@@ -849,6 +893,7 @@ class CAVAAgent:
                         state.resultados_tools[paso.herramienta] = {
                             "pendiente_aprobacion": True,
                             "herramienta": paso.herramienta,
+                            "detalle": paso.descripcion or "",
                         }
                         paso.completado = True
                         continue
@@ -2029,12 +2074,38 @@ REGLAS:
         pendientes = [k for k, v in resultados.items()
                       if isinstance(v, dict) and v.get("pendiente_aprobacion")]
         if pendientes:
+            detalle = next((v.get("detalle") for v in resultados.values()
+                            if isinstance(v, dict) and v.get("pendiente_aprobacion")
+                            and v.get("detalle")), "")
             nombres = ", ".join(pendientes)
+            encabezado = detalle or f"La acción «{nombres}»"
             return (
-                f"🟡 **Confirmación requerida.** La acción «{nombres}» modifica "
-                "datos del CRM. No la ejecuto sin tu aprobación.\n\n"
+                f"🟡 **Confirmación requerida.** {encabezado}. Esta acción modifica "
+                "datos del CRM y no se ejecuta sin tu aprobación.\n\n"
                 "¿Confirmas que la realice? Responde «sí, confirma» para proceder."
             )
+
+        # Resultado de validación de políticas
+        if "validar_politica" in resultados and isinstance(resultados["validar_politica"], dict):
+            v = resultados["validar_politica"]
+            if not v.get("error"):
+                estado_txt = "**VÁLIDA**" if v.get("valido") else "**NO válida**"
+                lineas = [f"✅ Resultado de la validación de política: {estado_txt}."]
+                for e in (v.get("errores") or [])[:5]:
+                    lineas.append(f"- ⛔ {e}")
+                for a in (v.get("advertencias") or [])[:5]:
+                    lineas.append(f"- ⚠️ {a}")
+                for r in (v.get("recomendaciones") or [])[:3]:
+                    lineas.append(f"- 💡 {r}")
+                return "\n".join(lineas)
+
+        # Resultado de exportación a CSV
+        if "exportar_csv" in resultados and isinstance(resultados["exportar_csv"], dict):
+            e = resultados["exportar_csv"]
+            if e.get("exito"):
+                return (f"✅ **Exportación lista.** {e.get('filas_exportadas', 0)} "
+                        f"fila(s) de «{e.get('entidad', 'datos')}» exportadas a CSV. "
+                        "Puedo entregarte el contenido si lo necesitas.")
 
         # Si se usaron otras herramientas
         if resultados:

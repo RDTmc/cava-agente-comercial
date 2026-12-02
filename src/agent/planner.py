@@ -392,15 +392,23 @@ class Planner:
                 confianza=0.95
             )
 
-        # Regla 0.15: Actualizar/cambiar datos de CRM (acción sensible, va gated).
+        # Regla 0.15: Notificar al cliente (acción sensible, va gated)
+        if re.search(r"\b(notifica|notificar|avisa|avisale|avísale)\b", msg):
+            return DecisionAgente(
+                agente="notificador",
+                razon="Mensaje requiere notificar a un cliente (acción sensible)",
+                confianza=0.85
+            )
+
+        # Regla 0.16: Actualizar/cambiar datos de CRM (acción sensible, va gated).
         # Debe ir antes que la regla de ficha/estado para no confundir
         # "actualiza el estado de X" con "en qué estado está X".
         if (re.search(r"\b(actualiza|actualizar|cambia|cambiar)\b", msg)
                 and any(k in msg for k in ["oportunidad", "etapa", "estado",
                                            "lead", "empresa", "cliente"])):
             return DecisionAgente(
-                agente="director_comercial",
-                razon="Mensaje requiere actualizar datos del CRM",
+                agente="actualizador",
+                razon="Mensaje requiere actualizar datos del CRM (acción sensible)",
                 confianza=0.85
             )
 

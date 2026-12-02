@@ -112,5 +112,40 @@ class TestCAVAAgentE2E:
             assert "tasa_exito" in val
 
 
+class TestGuardrails:
+    """Guardrail de dominio y acciones sensibles (F7 / F3)."""
+
+    def test_consulta_sin_soporte_fuera_de_dominio(self):
+        from src.agent.core import CAVAAgent
+        assert CAVAAgent._es_consulta_sin_soporte("¿Quién pintó la Mona Lisa?", [])
+        assert CAVAAgent._es_consulta_sin_soporte("¿Cuál es la altura del Everest?", [])
+
+    def test_consulta_sin_soporte_con_contexto_cercano(self):
+        from src.agent.core import CAVAAgent
+        assert not CAVAAgent._es_consulta_sin_soporte(
+            "¿Cuánto dura un proyecto de branding?", [{"distancia": 0.4}])
+
+    def test_consulta_con_intencion_crm_no_se_rechaza(self):
+        from src.agent.core import CAVAAgent
+        assert not CAVAAgent._es_consulta_sin_soporte(
+            "¿Cuántas oportunidades activas tienen?", [])
+
+    def test_notificar_pide_confirmacion(self, agent):
+        r = agent.procesar_mensaje("Notifica al cliente de la oportunidad 14", origen="test")
+        assert r["requiere_aprobacion"] is True
+        assert "confirmaci" in r["respuesta"].lower()
+
+    def test_actualizar_crm_pide_confirmacion(self, agent):
+        r = agent.procesar_mensaje(
+            "Actualiza el estado de la oportunidad 14 a negociación", origen="test")
+        assert r["requiere_aprobacion"] is True
+
+    def test_validar_politica_muestra_resultado(self, agent):
+        r = agent.procesar_mensaje(
+            "Valida la política de descuento del 30% para la oportunidad 14", origen="test")
+        assert "validar_politica" in r["tools_usadas"]
+        assert "valid" in r["respuesta"].lower()
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

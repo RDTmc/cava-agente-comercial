@@ -128,7 +128,37 @@ class TestDecidirAgente:
 
     def test_decidir_director_por_palabra_etapa(self, planner):
         d = planner.decidir_agente("cambiar etapa de oportunidad a negociación")
-        assert d.agente == "director_comercial"
+        # Es una actualización sensible: se rutea a "actualizador" (que arma un
+        # plan de director_comercial con guardrail de aprobación).
+        assert d.agente in ("director_comercial", "actualizador")
+
+    def test_score_conocimiento_no_es_calculo(self, planner):
+        d = planner.decidir_agente("¿qué puntaje mínimo califica a un lead como SQL?")
+        assert d.agente == "orquestador"
+
+    def test_score_calculo_es_investigador(self, planner):
+        d = planner.decidir_agente("calcula el score de la empresa id 2")
+        assert d.agente == "investigador"
+
+    def test_redaccion_prioridad_sobre_empresa(self, planner):
+        d = planner.decidir_agente("necesito un email de seguimiento para la empresa austral")
+        assert d.agente == "redactor"
+
+    def test_actualizar_es_sensible(self, planner):
+        d = planner.decidir_agente("actualiza el estado de la oportunidad 14 a ganada")
+        assert d.agente == "actualizador"
+
+    def test_notificar_es_sensible(self, planner):
+        d = planner.decidir_agente("notifica al cliente de la oportunidad 14")
+        assert d.agente == "notificador"
+
+    def test_exportar_csv_no_importa(self, planner):
+        assert planner.decidir_agente("exporta las empresas a un CSV").agente == "exportador_csv"
+        assert planner.decidir_agente("importa este csv con id,nombre").agente == "importador_csv"
+
+    def test_importacion_no_dispara_por_sustantivo(self, planner):
+        # "importación" (sustantivo) no debe rutear a importador.
+        assert planner.decidir_agente("¿cómo es el checklist de importación de datos?").agente != "importador_csv"
 
     def test_decidir_director_por_palabra_reactivar(self, planner):
         d = planner.decidir_agente("reactivar leads fríos")
