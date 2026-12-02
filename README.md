@@ -1,56 +1,60 @@
 # CAVA Agente Comercial — Sistema de Agentes IA para Gestión Comercial
 
-[![Python](https://img.shields.io/badge/Python-3.13-blue)](https://python.org)
-[![DuckDB](https://img.shields.io/badge/DuckDB-1.1-yellow)](https://duckdb.org)
-[![LangGraph](https://img.shields.io/badge/LangGraph-0.2-green)](https://github.com/langchain-ai/langgraph)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.35-red)](https://streamlit.io)
-[![OpenRouter](https://img.shields.io/badge/OpenRouter-Multi--Model-orange)](https://openrouter.ai)
+[![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)](https://python.org)
+[![DuckDB](https://img.shields.io/badge/DuckDB-VSS-yellow?logo=duckdb&logoColor=white)](https://duckdb.org)
+[![LangGraph](https://img.shields.io/badge/LangGraph-Orquestaci%C3%B3n-green?logo=langchain&logoColor=white)](https://github.com/langchain-ai/langgraph)
+[![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-red?logo=streamlit&logoColor=white)](https://streamlit.io)
+[![OpenTelemetry](https://img.shields.io/badge/Observabilidad-OpenTelemetry-blueviolet?logo=opentelemetry&logoColor=white)](https://opentelemetry.io)
+[![Tests](https://img.shields.io/badge/tests-81%20passing-brightgreen?logo=pytest&logoColor=white)](tests)
+[![Licencia](https://img.shields.io/badge/licencia-acad%C3%A9mica-lightgrey)](#-licencia-y-créditos)
 
 Sistema de agentes inteligentes para **CAVA Estudio** (agencia chilena de Branding/Packaging) que automatiza investigación de leads, gestión de pipeline comercial y generación de propuestas usando **LLMs + RAG + Orquestación LangGraph**.
 
+> **Aviso:** este repositorio contiene el **código, la documentación técnica y la evidencia de pruebas**. Los **informes académicos** (EP1/EP2/EP3) se mantienen **fuera del repositorio** por su carácter evaluativo.
+
 ---
 
-## 🎯 Objetivo
+## <img src="https://api.iconify.design/mdi/target.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Objetivo
 
 Resolver el problema de **herramientas desconectadas y procesos manuales** en CAVA Estudio mediante un ecosistema de agentes IA especializados que:
-- 🔍 **Investigan** leads automáticamente (empresa, industria, competidores, problemas)
-- 📋 **Orquestan** el pipeline comercial con autonomía graduada (Green/Yellow/Red)
-- ✍️ **Generan** propuestas y emails personalizados desde plantillas
-- 🧠 **Aprenden** de cada interacción (memoria episódica + semántica)
-- 📊 **Miden** todo (latencia, tokens, éxito, costos) con observabilidad integrada
+
+- <img src="https://api.iconify.design/mdi/magnify.svg?color=%236b7280&width=18&height=18" width="18" height="18" alt="" /> **Investigan** leads automáticamente (empresa, industria, competidores, problemas)
+- <img src="https://api.iconify.design/mdi/view-kanban.svg?color=%236b7280&width=18&height=18" width="18" height="18" alt="" /> **Orquestan** el pipeline comercial con autonomía graduada (Green/Yellow/Red)
+- <img src="https://api.iconify.design/mdi/pencil.svg?color=%236b7280&width=18&height=18" width="18" height="18" alt="" /> **Generan** propuestas y emails personalizados desde plantillas
+- <img src="https://api.iconify.design/mdi/brain.svg?color=%236b7280&width=18&height=18" width="18" height="18" alt="" /> **Aprenden** de cada interacción (memoria episódica + semántica)
+- <img src="https://api.iconify.design/mdi/chart-line.svg?color=%236b7280&width=18&height=18" width="18" height="18" alt="" /> **Miden** todo (latencia, tokens, éxito, calidad) con observabilidad integrada
 
 ---
 
-## 🏗️ Arquitectura
+## <img src="https://api.iconify.design/mdi/sitemap.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Arquitectura
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│  STREAMLIT APP (Chat + Dashboard Pipeline + Métricas + CRM)    │
+│  STREAMLIT APP (Chat + Dashboard Pipeline + Métricas + CRM)     │
 ├─────────────────────────────────────────────────────────────────┤
-│  LANGGRAPH ORQUESTACIÓN                                        │
-│  ┌──────────┐  ┌────────────┐  ┌──────────────┐  ┌──────────┐  │
-│  │Orquest.  │─▶│Investigador│  │Director Com. │  │Redactor  │  │
-│  │(Nemotron)│  │  (GLM)     │  │  (Nemotron)  │  │  (Qwen)  │  │
-│  └──────────┘  └────────────┘  └──────────────┘  └──────────┘  │
+│  LANGGRAPH ORQUESTACIÓN                                         │
+│  ┌──────────┐  ┌────────────┐  ┌──────────────┐  ┌──────────┐   │
+│  │Orquest.  │─▶│Investigador│  │Director Com. │  │Redactor  │   │
+│  └──────────┘  └────────────┘  └──────────────┘  └──────────┘   │
 ├─────────────────────────────────────────────────────────────────┤
 │  MEMORIA                                                        │
-│  ┌──────────────┐  ┌──────────────────┐  ┌──────────────────┐  │
-│  │ Corto Plazo  │  │ Largo Plazo      │  │ Episódica        │  │
-│  │ (Buffer 20   │  │ (DuckDB + VSS    │  │ (Logs ejecuc.    │  │
-│  │  turns/8K tk)│  │  HNSW coseno)    │  │  tokens, latencia)│  │
-│  └──────────────┘  └──────────────────┘  └──────────────────┘  │
+│  ┌──────────────┐  ┌──────────────────┐  ┌──────────────────┐   │
+│  │ Corto Plazo  │  │ Largo Plazo      │  │ Episódica        │   │
+│  │ (buffer de   │  │ (DuckDB + VSS    │  │ (logs de ejecuc. │   │
+│  │  turnos)     │  │  HNSW coseno)    │  │  tokens/latencia)│   │
+│  └──────────────┘  └──────────────────┘  └──────────────────┘   │
 ├─────────────────────────────────────────────────────────────────┤
-│  DATOS (DuckDB + VSS) — Compatible 1:1 con PostgreSQL + pgvector│
-│  ┌─────────┐ ┌──────────┐ ┌────────────┐ ┌─────────────────┐   │
-│  │ CRM     │ │ Vector   │ │ Memoria    │ │ Plantillas/     │   │
-│  │ Tables  │ │ Tables   │ │ Semántica  │ │ SOPs/Casos      │   │
-│  └─────────┘ └──────────┘ └────────────┘ └─────────────────┘   │
+│  DATOS (DuckDB + VSS) — compatible 1:1 con PostgreSQL + pgvector │
+│  ┌─────────┐ ┌──────────┐ ┌────────────┐ ┌─────────────────┐    │
+│  │ CRM     │ │ Vector   │ │ Memoria    │ │ Plantillas/     │    │
+│  │ Tables  │ │ Tables   │ │ Semántica  │ │ SOPs/Casos      │    │
+│  └─────────┘ └──────────┘ └────────────┘ └─────────────────┘    │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🤖 Agentes y Modelos (OpenRouter)
+## <img src="https://api.iconify.design/mdi/robot.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Agentes y Modelos (OpenRouter)
 
 | Agente | Modelo (por defecto en `.env`) | Rol |
 |--------|--------|-----|
@@ -65,7 +69,7 @@ Resolver el problema de **herramientas desconectadas y procesos manuales** en CA
 
 ---
 
-## 🗄️ Base de Datos: DuckDB + VSS
+## <img src="https://api.iconify.design/mdi/database.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Base de Datos: DuckDB + VSS
 
 - **Cero Docker / Cero servicios** — Archivo único `data/cava.duckdb` (~50 MB)
 - **RAM mínima** — ~50-100 MB total
@@ -80,11 +84,11 @@ Resolver el problema de **herramientas desconectadas y procesos manuales** en CA
 
 ---
 
-## 🚀 Inicio Rápido
+## <img src="https://api.iconify.design/mdi/rocket-launch.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Inicio Rápido
 
 ### Prerrequisitos
 - Python 3.11+
-- Cuenta OpenRouter (gratis) → [API Key](https://openrouter.ai/keys)
+- Cuenta OpenRouter (gratis) -> [API Key](https://openrouter.ai/keys)
 - 12 GB RAM (funciona en 8 GB)
 
 ### Instalación
@@ -116,38 +120,38 @@ streamlit run streamlit_app/app.py
 ```
 
 La app abre en `http://localhost:8501` con 4 pestañas:
-1. **💬 Chat con Agente** — Interacción multi-agente con contexto de oportunidad
-2. **📊 Dashboard Pipeline** — Kanban visual, métricas, top oportunidades
-3. **📈 Métricas Agentes** — Latencia, tokens, tasa éxito por agente
-4. **🔍 Explorar CRM** — Navegar empresas, contactos, oportunidades, docs
+1. <img src="https://api.iconify.design/mdi/chat.svg?color=%236b7280&width=18&height=18" width="18" height="18" alt="" /> **Chat con Agente** — Interacción multi-agente con contexto de oportunidad
+2. <img src="https://api.iconify.design/mdi/view-dashboard.svg?color=%236b7280&width=18&height=18" width="18" height="18" alt="" /> **Dashboard Pipeline** — Kanban visual, métricas, top oportunidades
+3. <img src="https://api.iconify.design/mdi/chart-box.svg?color=%236b7280&width=18&height=18" width="18" height="18" alt="" /> **Métricas Agentes** — Latencia, tokens, tasa de éxito y panel de evaluación
+4. <img src="https://api.iconify.design/mdi/database-search.svg?color=%236b7280&width=18&height=18" width="18" height="18" alt="" /> **Explorar CRM** — Navegar empresas, contactos, oportunidades y documentos
 
 ---
 
-## 💬 Ejemplos de Uso en Chat
+## <img src="https://api.iconify.design/mdi/chat-processing.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Ejemplos de Uso en Chat
 
 ```
 Usuario: "Investiga la empresa TechFood Chile para primer contacto"
-→ Activa Investigador → consulta CRM + busca casos similares → retorna preestudio JSON
+-> Activa Investigador -> consulta CRM + busca casos similares -> retorna preestudio JSON
 
 Usuario: "Genera propuesta branding para oportunidad #3"
-→ Activa Redactor → usa plantilla + variables CRM → guarda propuesta v1 en BD
+-> Activa Redactor -> usa plantilla + variables CRM -> guarda propuesta v1 en BD
 
 Usuario: "¿Cómo va el pipeline hoy?"
-→ Activa Director Comercial → revisa oportunidades → sugiere acciones (Green/Yellow/Red)
+-> Activa Director Comercial -> revisa oportunidades -> sugiere acciones (Green/Yellow/Red)
 
 Usuario: "Envía seguimiento a oportunidad #5 por email"
-→ Valida autonomía (Green) → notificar_cliente → registra actividad en CRM
+-> Valida autonomía -> pide confirmación (acción sensible) -> registra actividad en CRM
 ```
 
 ---
 
-## 🧪 Testing y evaluación
+## <img src="https://api.iconify.design/mdi/clipboard-check.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Testing y evaluación
 
 ```bash
 # Tests unitarios + integración + E2E (81 tests)
 pytest tests/ -q
 
-# Suites de evaluación EP3 (requieren detener el servidor por el lock de DuckDB)
+# Suites de evaluación (requieren detener el servidor por el lock de DuckDB)
 python scripts/evaluar_bateria.py            # 20 preguntas (precisión/latencia/consistencia)
 python scripts/evaluar_golden.py             # Golden Dataset (166 casos)
 python scripts/juez_llm.py --calibrar        # calibración del juez LLM
@@ -157,14 +161,14 @@ python scripts/adversarial_injection.py      # inyección indirecta en documento
 python scripts/tool_injection.py             # inyección por tools / memoria semántica
 python scripts/multiturn_tests.py            # conversación multi-turno
 python scripts/ci_gate.py                    # gate de calidad (exit != 0 bloquea)
-python scripts/generar_figuras.py            # figuras del informe (informes/figuras/)
+python scripts/generar_figuras.py            # figuras (se generan fuera del repo)
 ```
 
-Ver `docs/plan_pruebas_avanzado.md` para el marco completo de evaluación.
+El marco completo de evaluación está en `docs/plan_pruebas_avanzado.md`.
 
 ---
 
-## 📁 Estructura del Proyecto
+## <img src="https://api.iconify.design/mdi/file-tree.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Estructura del Proyecto
 
 ```
 cava-agente-comercial/
@@ -183,7 +187,7 @@ cava-agente-comercial/
 │   ├── tool_injection.py        # inyección (tools/memoria)
 │   ├── multiturn_tests.py       # conversación multi-turno
 │   ├── ci_gate.py               # gate de CI/CD
-│   ├── generar_figuras.py       # figuras del informe
+│   ├── generar_figuras.py       # figuras (salida fuera del repo)
 │   └── analizar_observabilidad.py  # análisis de spans
 ├── src/
 │   ├── agent/
@@ -204,35 +208,33 @@ cava-agente-comercial/
 ├── streamlit_app/
 │   └── app.py                   # Chat + Dashboard + Métricas + CRM Explorer
 ├── tests/                       # 81 tests (agent, planner, tools, memory)
-├── informes/
-│   ├── ep3_observabilidad.md    # Informe EP3
-│   └── figuras/                 # Figuras del informe (PNG)
 └── docs/                        # Documentación técnica y evidencias (JSON)
 ```
 
 ---
 
-## 📋 Evaluaciones (EP1/EP2/EP3)
+## <img src="https://api.iconify.design/mdi/school.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Evaluaciones (EP1/EP2/EP3)
 
 | Evaluación | Estado | Entregable |
 |------------|--------|------------|
-| **EP1** Diseño Solución LLM+RAG | ✅ Completado | repo base |
-| **EP2** Agente Funcional | ✅ Completado | código funcional + tests |
-| **EP3** Observabilidad | ✅ Completado | dashboard Streamlit + `informes/ep3_observabilidad.md` |
+| **EP1** Diseño Solución LLM+RAG | Completado | repo base |
+| **EP2** Agente Funcional | Completado | código funcional + tests |
+| **EP3** Observabilidad | Completado | dashboard Streamlit + documentación técnica en `docs/` |
 
 Cada parcial es **acumulativo**: EP2 extiende EP1, EP3 extiende EP2.
+Los informes escritos (EP1/EP2/EP3) se mantienen **fuera del repositorio**.
 
 ---
 
-## 🔧 Configuración Avanzada
+## <img src="https://api.iconify.design/mdi/cog.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Configuración Avanzada
 
 ### Cambiar Modelos (`.env`)
 ```bash
-MODEL_ORQUESTADOR=nvidia/nemotron-3-ultra-550b-a55b:free
+MODEL_ORQUESTADOR=z-ai/glm-5.3-flash
 MODEL_INVESTIGADOR=z-ai/glm-5.3-flash
-MODEL_RAG=qwen/qwen3.7-flash
+MODEL_REDACTOR=qwen/qwen3.7-flash
 MODEL_LIGERO=nvidia/nemotron-3.5-lightning:free
-MODEL_TESTS=openai/gpt-oss-20b
+MODEL_FALLBACK=z-ai/glm-5.3-flash
 ```
 
 ### Embeddings
@@ -244,23 +246,22 @@ Para mayor calidad (costo CPU): cambiar a `intfloat/multilingual-e5-base` (768 d
 -- 1. Crear extensión
 CREATE EXTENSION vector;
 
--- 2. Tablas CRM: id SERIAL → BIGSERIAL, defaults iguales
--- 3. Tablas vectoriales: embedding FLOAT[384] → vector(384)
+-- 2. Tablas CRM: id SERIAL -> BIGSERIAL, defaults iguales
+-- 3. Tablas vectoriales: embedding FLOAT[384] -> vector(384)
 -- 4. Índices: USING hnsw (embedding vector_cosine_ops) WITH (m=16, ef_construction=64)
 -- 5. Consultas: embedding <=> $1 (IDÉNTICO en DuckDB y pgvector)
 ```
 
 ---
 
-## 📄 Licencia y Créditos
+## <img src="https://api.iconify.design/mdi/license.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Licencia y Créditos
 
 Proyecto académico — Evaluaciones Parciales 1, 2, 3 (Ingeniería de Soluciones IA).
-Basado en materiales del curso (`EXP 1_ingenieria-de-soluciones-IA`, `EXP 2_agente-tech-store`).
-Caso organizacional real: **CAVA Estudio** (Chile).
+Caso organizacional: **CAVA Estudio** (Chile).
 
 ---
 
-## 🤝 Contribuir
+## <img src="https://api.iconify.design/mdi/source-pull.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Contribuir
 
 1. Fork del repo
 2. Rama: `feat/nueva-funcionalidad` o `fix/bug-descripcion` (commits en español)
@@ -269,6 +270,6 @@ Caso organizacional real: **CAVA Estudio** (Chile).
 
 ---
 
-## 📞 Contacto
+## <img src="https://api.iconify.design/mdi/email.svg?color=%236b7280&width=22&height=22" width="22" height="22" alt="" /> Contacto
 
-**Rodrigo Muñoz Catalán** — [GitHub](https://github.com/RDTmc) — rodrigo.munoz@ejemplo.cl
+**Rodrigo Muñoz Catalán** — [GitHub](https://github.com/RDTmc)

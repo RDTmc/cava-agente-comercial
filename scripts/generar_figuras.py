@@ -1,6 +1,6 @@
 """Genera las figuras del informe EP3 a partir de las evidencias JSON.
 
-Salidas: informes/figuras/*.png
+Salidas: <carpeta externa>/informes_ep3/figuras/*.png (fuera del repo público)
 
 Uso:
     python scripts/generar_figuras.py
@@ -15,7 +15,8 @@ import matplotlib.pyplot as plt
 
 RAIZ = Path(__file__).resolve().parent.parent
 DOCS = RAIZ / "docs"
-SALIDA = RAIZ / "informes" / "figuras"
+# Los informes académicos no se publican: las figuras se generan fuera del repo.
+SALIDA = RAIZ.parent / "informes_ep3" / "figuras"
 SALIDA.mkdir(parents=True, exist_ok=True)
 
 AZUL = "#2563eb"

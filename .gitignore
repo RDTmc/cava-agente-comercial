@@ -39,6 +39,9 @@ logs/
 # Streamlit
 streamlit_app/.streamlit/
 
+# Informes académicos (no se publican en el repo; ver carpeta externa)
+informes/
+
 # Datos sintéticos generados (opcional, pueden ser grandes)
 data/synthetic_*.csv
 data/synthetic_*.json
