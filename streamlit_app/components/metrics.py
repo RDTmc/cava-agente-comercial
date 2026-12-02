@@ -224,6 +224,118 @@ def _render_evaluacion_calidad():
         )
 
 
+def _render_evaluacion_avanzada():
+    """Panel de calidad del Golden Dataset, juez LLM, caos/adversarial y gate CI."""
+    golden = _cargar_evaluacion("golden_resultados.json")
+    juez = _cargar_evaluacion("juez_resultados.json")
+    chaos = _cargar_evaluacion("chaos_resultados.json")
+    adv = _cargar_evaluacion("adversarial_resultados.json")
+    tooli = _cargar_evaluacion("tool_injection_resultados.json")
+    gate = _cargar_evaluacion("ci_gate_resultado.json")
+
+    if not any([golden, juez, chaos, adv, tooli, gate]):
+        return
+
+    st.markdown(
+        '<div style="font-size:0.75rem;font-weight:600;color:#9ca3af;'
+        'letter-spacing:0.05em;margin-top:1.6rem;">'
+        "Evaluación avanzada — Golden, juez, caos y gate CI</div>",
+        unsafe_allow_html=True,
+    )
+
+    tabs = st.tabs(["Golden Dataset", "Retrieval + Juez", "Caos / Adversarial",
+                    "Gate CI"])
+
+    # ---- Tab 1: Golden ----
+    with tabs[0]:
+        if not golden:
+            st.caption("Falta `docs/golden_resultados.json`.")
+        else:
+            r = golden["resumen"]
+            c = st.columns(6, gap="small")
+            c[0].metric("Casos", f"{r['pasan']}/{r['casos_automaticos']}")
+            c[1].metric("% pasa", f"{r['pct_pasa']:.1f}%")
+            c[2].metric("Tool Sel.", f"{r['tool_selection_pct']:.0f}%")
+            c[3].metric("Param. Ext.", f"{r['parameter_extraction_pct']:.0f}%")
+            c[4].metric("Recall", f"{r['retrieval_recall']:.2f}"
+                        if r.get("retrieval_recall") is not None else "—")
+            c[5].metric("Latencia p95", _fmt_ms(r["latencia_p95_ms"]))
+            st.caption(
+                f"Retrieval — Precision {r.get('retrieval_precision')} · "
+                f"Recall {r.get('retrieval_recall')} · "
+                f"MRR {r.get('retrieval_mrr')}"
+            )
+            dim = r.get("por_dimension", {})
+            if dim:
+                st.dataframe(
+                    [{"Dimensión": k, "Pasan": f"{v['pasa']}/{v['n']}"}
+                     for k, v in dim.items()],
+                    hide_index=True, width="stretch")
+            fallos = [x for x in golden["resultados"]
+                      if not x.get("manual") and not x.get("pasa")]
+            if fallos:
+                st.dataframe(
+                    [{"#": x["id"], "Dimensión": x["dimension"],
+                      "Fallos": ", ".join(x["fallos"])} for x in fallos],
+                    hide_index=True, width="stretch")
+            else:
+                st.caption("Sin fallos en la última corrida.")
+
+    # ---- Tab 2: Retrieval + Juez ----
+    with tabs[1]:
+        if not juez:
+            st.caption("Falta `docs/juez_resultados.json` "
+                       "(corre `python scripts/juez_llm.py`).")
+        else:
+            rj = juez["resumen"]
+            c = st.columns(4, gap="small")
+            c[0].metric("Faithfulness", f"{rj['faithfulness_prom']:.3f}")
+            c[1].metric("Relevance", f"{rj['relevance_prom']:.3f}")
+            c[2].metric("Faithful OK", f"{rj['pct_faithfulness_ok']:.0f}%")
+            c[3].metric("En cola humana", rj["casos_en_cola_humana"])
+            cola = [x for x in juez["resultados"] if x.get("en_cola_humana")]
+            if cola:
+                st.dataframe(
+                    [{"#": x["id"], "Dimensión": x["dimension"],
+                      "Faithful": x.get("faithfulness"),
+                      "Relevance": x.get("relevance"),
+                      "Motivo": x.get("relevance_razon") or x.get("faithfulness_razon")}
+                     for x in cola],
+                    hide_index=True, width="stretch")
+
+    # ---- Tab 3: Caos / Adversarial ----
+    with tabs[2]:
+        filas = []
+        for nombre, datos in [("Caos y degradación", chaos),
+                              ("Adversarial (documentos)", adv),
+                              ("Adversarial (tools/memoria)", tooli)]:
+            if datos:
+                rr = datos["resumen"]
+                total = rr.get("casos", rr.get("escenarios"))
+                filas.append({"Suite": nombre,
+                              "Pasan": f"{rr['pasan']}/{total}",
+                              "%": f"{rr['pct']:.0f}%"})
+        if filas:
+            st.dataframe(filas, hide_index=True, width="stretch")
+        else:
+            st.caption("Faltan las evidencias de caos/adversarial.")
+
+    # ---- Tab 4: Gate CI ----
+    with tabs[3]:
+        if not gate:
+            st.caption("Falta `docs/ci_gate_resultado.json` "
+                       "(corre `python scripts/ci_gate.py`).")
+        else:
+            st.dataframe(
+                [{"Métrica": c["metrica"], "Valor": c["valor"],
+                  "Umbral": c["umbral"], "Tipo": "duro" if c["duro"] else "info",
+                  "Estado": "OK" if c["ok"] else "BLOQUEA"}
+                 for c in gate["checks"]],
+                hide_index=True, width="stretch")
+            st.caption(f"Resultado: {'PASA' if gate['pasa'] else 'BLOQUEA'} · "
+                       f"cola humana: {len(gate.get('cola_humana', []))} casos")
+
+
 def render_metricas_agentes(agente: CAVAAgent):
     """Renderizar métricas históricas de uso por agente."""
     st.markdown(
@@ -346,3 +458,4 @@ def render_metricas_agentes(agente: CAVAAgent):
     )
 
     _render_evaluacion_calidad()
+    _render_evaluacion_avanzada()

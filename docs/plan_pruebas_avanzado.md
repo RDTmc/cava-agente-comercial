@@ -261,8 +261,12 @@ salida adjunta spans RETRIEVER/LLM/TOOL para auditar cualquier fallo.
 - **Mejora #1 (hecho)**: cierre del ciclo de acciones/tools
   (`docs/acciones_tools.md`): ofrecer acciones sensibles con **detalle** y
   renderizar resultados de `validar_politica`/`exportar_csv`. +13 tests (79).
-  Opcional: re-ranking/MMR de retrieval si el corpus crece; inyección indirecta
-  en resultados de tools; más canarios adversariales.
+- **#3 (hecho)**: embeddings — si falta, se codifica (384 dims) en vez de
+  placeholder `[0.0]*1536`; docs importados recuperables.
+- **#6 (hecho)**: adversarial por tools/memoria (`docs/tool_injection.md`), 3/3.
+- **#5 (hecho)**: panel «Evaluación avanzada» en Métricas con pestañas Golden,
+  Retrieval+Juez, Caos/Adversarial y Gate CI (`streamlit_app/components/metrics.py`).
+- **Opcional**: re-ranking/MMR de retrieval si crece el corpus; más canarios.
 
 ---
 
