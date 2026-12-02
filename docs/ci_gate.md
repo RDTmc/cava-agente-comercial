@@ -41,14 +41,17 @@ push / PR
 ## Resultado actual
 
 ```
-Golden % pasa         = 98.1   (>= 95)  OK
-Tool Selection %      = 100    (>= 95)  OK
-Parameter Extraction  = 100    (>= 90)  OK
-Faithfulness          = 0.997  (>= 0.85) OK
-Relevance (info)      = 0.824  (>= 0.85) aviso
-Caos %                = 100    (= 100)  OK
-Adversarial %         = 100    (= 100)  OK
-RESULTADO: PASA (exit 0)
+Golden % pasa         = 100.0  (>= 95)   OK
+Tool Selection %      = 100    (>= 95)   OK
+Parameter Extraction  = 100    (>= 90)   OK
+Faithfulness          = 0.963  (>= 0.85) OK
+Relevance (info)      = 0.864  (>= 0.85) OK
+Caos %                = 100.0  (= 100)   OK
+Adversarial %         = 100.0  (= 100)   OK
+Tool-injection %      = 100.0  (= 100)   OK
+Multi-turno % (info)  = 100.0  (>= 80)   OK
+Throughput t/s (info) = 95.4   (>= 45)   OK
+RESULTADO: PASA (exit 0) — 10 checks
 ```
 
 ## Cola de revisión humana
