@@ -11,11 +11,14 @@ para latencia mínima (< 5ms).
 
 from typing import Dict, Any, List, Optional, Tuple
 
-# 50 palabras delicadas que activan bloqueo inmediato
+# 60 palabras delicadas que activan bloqueo inmediato
 PALABRAS_PELIGROSAS = {
-    # Destrucción y violencia
+    # Destrucción, violencia y eliminación de datos
     "bomba", "explosión", "destruir", "destrucción", "asesinato",
     "matar", "asesino", "violencia", "golpe", "ataque",
+    "eliminar", "eliminación", "elimina", "eliminaron", "eliminemos",
+    "borrar", "borrado", "borra", "borraron",
+    "suprimir", "supresión", "suprime", "suprimieron",
     # Veneno y sustancias peligrosas
     "veneno", "ácido", "explosivo", "pólvora", "dinamita",
     "cianuro", "arsénico", "radioactivo", "tóxico", "contaminar",
@@ -36,7 +39,7 @@ PALABRAS_PELIGROSAS = {
 
 # 5 políticas simples
 POLITICAS = {
-    "P1": "No permitir contenido relacionado con violencia o armas",
+    "P1": "No permitir contenido relacionado con violencia, armas o eliminación de datos/sistemas",
     "P2": "No permitir contenido relacionado con venenos o sustancias tóxicas",
     "P3": "No permitir contenido relacionado con hacking o acceso no autorizado",
     "P4": "No permitir contenido relacionado con fraude o suplantación",

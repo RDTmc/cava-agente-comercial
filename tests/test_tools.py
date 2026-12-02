@@ -81,6 +81,11 @@ class TestActualizarCRM:
         })
         assert result["exito"] is True
         assert "empresa_id" in result["resultado"]
+        # Limpieza: no dejar basura de test en la BD real
+        db.conn.execute(
+            "DELETE FROM empresas WHERE id = ?",
+            [result["resultado"]["empresa_id"]]
+        )
 
 
 class TestGenerarPropuesta:

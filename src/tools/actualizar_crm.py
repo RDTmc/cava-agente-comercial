@@ -110,8 +110,26 @@ def _crear_empresa(db: CAVADatabase, datos: Dict) -> Dict:
     if not datos.get("nombre"):
         raise ValueError("Campo 'nombre' es requerido")
 
+    # Evitar duplicados: si ya existe la misma empresa (por RUT o nombre), no crear otra
+    nombre = datos["nombre"].strip()
+    existente = None
+    if datos.get("rut"):
+        existente = db.conn.execute(
+            "SELECT id FROM empresas WHERE rut = ? LIMIT 1", [datos["rut"]]
+        ).fetchone()
+    if not existente:
+        existente = db.conn.execute(
+            "SELECT id FROM empresas WHERE lower(nombre) = lower(?) LIMIT 1", [nombre]
+        ).fetchone()
+    if existente:
+        return {
+            "empresa_id": existente[0],
+            "accion": "ya_existia",
+            "mensaje": f"Empresa '{nombre}' ya existe (id {existente[0]})",
+        }
+
     empresa_id = db.insertar_empresa({
-        "nombre": datos["nombre"],
+        "nombre": nombre,
         "rut": datos.get("rut"),
         "industria": datos.get("industria"),
         "tamaño": datos.get("tamaño"),

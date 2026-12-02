@@ -314,6 +314,32 @@ class Planner:
 
         return plan
 
+    @staticmethod
+    def _menciona_entidad_propia(mensaje: str) -> bool:
+        """Detectar si el mensaje nombra una entidad (empresa/lead) con mayúscula.
+
+        Se excluyen la primera palabra (mayúscula de inicio de oración) y los
+        términos genéricos del sistema, para no confundir "¿Cómo estás?" ni
+        "estado del sistema" con una consulta de ficha.
+        """
+        genericos = {
+            "sistema", "plataforma", "aplicación", "aplicacion", "app",
+            "servidor", "servicio", "servicios", "proyecto", "proceso",
+            "agente", "bot", "modelo", "api", "base", "datos", "conexión",
+            "conexion", "red", "estado", "situación", "situacion", "ficha",
+            "empresa", "empresas", "lead", "leads", "cliente", "clientes",
+            "oportunidad", "oportunidades", "pipeline", "crm", "hola", "dime",
+            "dame", "muestra", "cuál", "cual", "qué", "que", "cómo", "como",
+        }
+        palabras = re.findall(r"\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}", mensaje)
+        for i, palabra in enumerate(palabras):
+            if i == 0:
+                continue
+            if palabra.lower() in genericos:
+                continue
+            return True
+        return False
+
     def serializar_plan(self, plan: Plan) -> str:
         """Serializar plan a JSON para almacenamiento/logging."""
         return json.dumps({
@@ -368,15 +394,60 @@ class Planner:
                 confianza=0.95
             )
 
-        # Regla 0.5: Ficha de empresa — consultar estado de un lead/empresa específico
-        # "Abre la ficha de X", "en qué etapa está X", "dime qué toca hacer"
+        # Regla 0.5: Ficha/estado de empresa — consultar estado de un lead/empresa específico
+        # "Abre la ficha de X", "en qué etapa está X", "dime el estado de X", "cómo está X"
+        # Se exige contexto de CRM para no confundir saludos ni consultas del sistema.
         palabras_ficha = ["ficha", "expediente"]
         pregunta_etapa = "etapa" in msg and ("esta" in msg or "está" in msg)
-        if any(p in msg for p in palabras_ficha) or pregunta_etapa:
+        saludo = any(p in msg for p in [
+            "cómo estás", "como estas", "cómo está usted", "como esta usted",
+            "qué tal", "que tal",
+        ])
+        consulta_generica_sistema = any(p in msg for p in [
+            "estado del sistema", "estado de la plataforma", "estado de la app",
+            "estado de la aplicación", "estado de la aplicacion",
+            "estado del servidor", "estado de los servicios", "estado del servicio",
+            "estado del agente", "estado del bot", "estado del modelo",
+            "estado de la conexión", "estado de la conexion",
+            "estado de la base de datos", "estado de la api",
+            "situación del sistema", "situacion del sistema",
+        ])
+        contexto_crm = any(p in msg for p in [
+            "empresa", "lead", "cliente", "cuenta", "oportunidad", "crm",
+            "pipeline", "negocio", "prospecto", "ficha",
+        ])
+        consulta_estado_entidad = (
+            any(p in msg for p in ["estado de", "situación de", "situacion de",
+                                   "cómo está", "como esta"])
+            and not consulta_generica_sistema
+            and (contexto_crm or self._menciona_entidad_propia(mensaje))
+        )
+        if (any(p in msg for p in palabras_ficha)
+                or pregunta_etapa
+                or consulta_estado_entidad):
             return DecisionAgente(
                 agente="investigador",
                 razon="Mensaje requiere consultar la ficha/estado de una empresa en el CRM",
                 confianza=0.85
+            )
+
+        # Regla 0.6: Empresas por sector o industria
+        # "empresas del sector alimentos", "sector tecnología", "industria retail"
+        palabras_sector = ["sector", "industria"]
+        if any(p in msg for p in palabras_sector) and ("empresas" in msg or "empresa" in msg):
+            return DecisionAgente(
+                agente="investigador",
+                razon="Mensaje requiere listar empresas por sector/industria",
+                confianza=0.8
+            )
+
+        # Regla 0.7: Empresas por región
+        # "empresas de la región metropolitana", "región metropolitana"
+        if "región" in msg and ("empresas" in msg or "empresa" in msg):
+            return DecisionAgente(
+                agente="investigador",
+                razon="Mensaje requiere listar empresas por región",
+                confianza=0.8
             )
 
         # Regla 1: Director Comercial (alta prioridad) — reactivar, frío, inactivo

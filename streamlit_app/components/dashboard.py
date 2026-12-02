@@ -437,7 +437,7 @@ def _render_proximas_acciones(db: CAVADatabase, pipeline: List[Dict]):
     try:
         # Oportunidades sin actividad reciente (estancadas > 14 dias)
         estancadas = db.conn.execute("""
-            SELECT o.id, o.nombre, o.empresa_nombre, o.etapa, o.valor_estimado,
+            SELECT o.id, o.nombre, e.nombre as empresa_nombre, o.etapa, o.valor_estimado,
                    o.fecha_actualizacion, c.nombre as contacto_nombre
             FROM oportunidades o
             JOIN empresas e ON o.empresa_id = e.id
@@ -452,7 +452,7 @@ def _render_proximas_acciones(db: CAVADatabase, pipeline: List[Dict]):
 
         # Oportunaciones con cierre proximo (<= 30 dias)
         cierres_proximos = db.conn.execute("""
-            SELECT o.id, o.nombre, o.empresa_nombre, o.etapa, o.valor_estimado,
+            SELECT o.id, o.nombre, e.nombre as empresa_nombre, o.etapa, o.valor_estimado,
                    o.fecha_cierre_estimada, o.probabilidad, c.nombre as contacto_nombre
             FROM oportunidades o
             JOIN empresas e ON o.empresa_id = e.id

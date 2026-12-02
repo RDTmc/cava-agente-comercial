@@ -103,15 +103,25 @@ class CAVADatabase:
         cols = [desc[0] for desc in self.conn.description]
         return dict(zip(cols, row))
 
-    def buscar_empresas(self, filtros: Dict = None, limite: int = 50) -> List[Dict]:
-        """Buscar empresas con filtros opcionales."""
+    def buscar_empresas(self, filtros: Dict = None, limite: int = 50,
+                        excluir_test: bool = True) -> List[Dict]:
+        """Buscar empresas con filtros opcionales (búsqueda parcial e insensible a mayúsculas)."""
         sql = "SELECT * FROM empresas"
         params = []
+        where_clauses = []
         if filtros:
-            where_clauses = []
             for k, v in filtros.items():
-                where_clauses.append(f"{k} = ?")
-                params.append(v)
+                where_clauses.append(f"lower({k}) LIKE lower(?)")
+                params.append(f"%{v}%")
+        if excluir_test:
+            where_clauses.append(
+                "(lower(nombre) NOT LIKE '%test%' "
+                "AND lower(nombre) NOT LIKE '%prueba%' "
+                "AND lower(nombre) NOT LIKE '%demo%' "
+                "AND lower(coalesce(industria,'')) <> 'test' "
+                "AND lower(coalesce(fuente_origen,'')) <> 'test')"
+            )
+        if where_clauses:
             sql += " WHERE " + " AND ".join(where_clauses)
         sql += " ORDER BY fecha_creacion DESC LIMIT ?"
         params.append(limite)

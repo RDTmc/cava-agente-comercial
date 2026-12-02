@@ -472,6 +472,8 @@ class CAVAAgent:
         import re
         patrones = [
             r'ficha de\s+(.+?)(?:\s+y\s+|\?|$|¿|$)',
+            r'(?:el\s+)?estado de\s+(.+?)(?:\s+y\s+|\?|$|¿|$)',
+            r'(?:la\s+)?situación de\s+(.+?)(?:\s+y\s+|\?|$|¿|$)',
             r'(?:la\s+)?empresa\s+([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ&.\- ]+?)(?:\s+y\s+|\?|$|¿|$)',
         ]
         for patron in patrones:
@@ -480,6 +482,29 @@ class CAVAAgent:
                 nombre = m.group(1).strip().rstrip('.,;: ')
                 if nombre:
                     return nombre
+        return None
+
+    @staticmethod
+    def _extraer_id_empresa(mensaje: str) -> Optional[int]:
+        """Extraer el ID numérico de una empresa del mensaje.
+
+        Patrones: "empresa id 30", "empresa 30", "ficha 30", "id 30".
+        Devuelve None si no se detecta ningún ID.
+        """
+        import re
+        patrones = [
+            r'empresa\s+id\s+(\d+)',
+            r'empresa\s+(\d+)\b',
+            r'ficha\s+(\d+)\b',
+            r'\bid\s+(\d+)\b',
+        ]
+        for patron in patrones:
+            m = re.search(patron, mensaje, re.IGNORECASE)
+            if m:
+                try:
+                    return int(m.group(1))
+                except ValueError:
+                    continue
         return None
 
     def _llamar_tool(self, tool, db, trace_id: str = "", parent_span_id: Optional[str] = None, **args):
@@ -586,7 +611,48 @@ class CAVAAgent:
             lead_info = self._llamar_tool(consultar_lead, self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, lead_id=lead_id)
             casos = self._llamar_tool(buscar_casos, self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, lead_id=lead_id, limite=3)
             return {"lead": lead_info, "casos_similares": casos}
-        return {"estado": "sin_lead_id"}
+
+        # Sin ID específico: extraer filtros del mensaje para búsqueda libre
+        mensaje = state.mensaje_usuario or ""
+        filtros = {}
+        empresa_id = self._extraer_id_empresa(mensaje)
+        if empresa_id:
+            lead_info = self._llamar_tool(consultar_lead, self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, empresa_id=empresa_id)
+            return {"lead": lead_info, "casos_similares": [], "empresa_id_buscado": empresa_id}
+
+        nombre_empresa = self._extraer_nombre_empresa(mensaje)
+        if nombre_empresa:
+            lead_info = self._llamar_tool(consultar_lead, self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, nombre_empresa=nombre_empresa)
+            return {"lead": lead_info, "casos_similares": [], "nombre_empresa_buscado": nombre_empresa}
+
+        # Detectar sector/industria
+        for keyword in ["alimentos", "tecnología", "tecnologia", "retail", "salud", "construcción", "construccion", "educación", "educacion", "finanzas", "inmobiliaria", "automotriz", "energía", "energia", "telecomunicaciones"]:
+            if keyword in mensaje.lower():
+                filtros["industria"] = keyword
+                break
+
+        # Detectar región
+        for keyword in ["metropolitana", "valparaíso", "valparaiso", "biobío", "biobio", "araucanía", "araucania", "antofagasta", "coquimbo", "los lagos", "los rios", "los ríos", "magallanes", "atacama", "tarapacá", "tarapaca", "o higgins", "ohiggins", "maule", "ñuble", "nuble", "arica", "parinacota"]:
+            if keyword in mensaje.lower():
+                filtros["region"] = keyword.title()
+                break
+
+        if filtros:
+            empresas = self.db.buscar_empresas(filtros=filtros, limite=10)
+            return {"empresas": empresas, "filtros": filtros, "total": len(empresas)}
+
+        # Detectar etapa de oportunidad
+        etapa_keywords = ["nuevo", "contactado", "reunion", "reunión", "propuesta", "negociacion", "negociación", "cerrado_ganado", "cerrado_perdido"]
+        etapa_detectada = None
+        for ek in etapa_keywords:
+            if ek in mensaje.lower():
+                etapa_detectada = ek
+                break
+        if etapa_detectada:
+            oportunidades = self.db.obtener_pipeline(etapa=etapa_detectada)
+            return {"oportunidades_etapa": oportunidades, "etapa": etapa_detectada, "total": len(oportunidades)}
+
+        return {"estado": "sin_criterios_busqueda"}
 
     def _ejecutar_director_comercial(self, state: AgentState) -> Dict:
         """Lógica simplificada de director comercial."""
@@ -1087,6 +1153,14 @@ REGLAS:
         error = estado.get("error")
 
         if error:
+            if "bloqueado por política" in error or "bloqueado por politica" in error:
+                return (
+                    "🛡️ **No puedo procesar esa solicitud.**\n\n"
+                    "El mensaje activó una política de seguridad del asistente. "
+                    "Puedo ayudarte con consultas comerciales: fichas de empresas, "
+                    "pipeline de oportunidades, propuestas y seguimientos.\n\n"
+                    "¿Quieres reformular tu solicitud en ese contexto?"
+                )
             return f"⚠️ Ocurrió un error procesando tu solicitud: {error}"
 
         # Si hubo redacción conversacional (orquestador / consulta general)
@@ -1148,18 +1222,120 @@ REGLAS:
         # Si hubo investigación
         if "investigacion" in resultados:
             inv = resultados["investigacion"]
-            if isinstance(inv, dict) and inv.get("estado") != "sin_lead_id":
-                lead = inv.get("lead", {})
-                casos = inv.get("casos_similares", [])
-                lineas = [f"🔍 **Investigador** ha completado la investigación."]
-                if lead and isinstance(lead, dict):
-                    lineas.append(f"- Empresa: {lead.get('nombre', 'N/A')}")
-                    lineas.append(f"- Industria: {lead.get('industria', 'N/A')}")
-                    lineas.append(f"- Tamaño: {lead.get('tamaño', 'N/A')}")
-                    lineas.append(f"- Región: {lead.get('region', 'N/A')}")
-                if casos:
-                    lineas.append(f"- Casos similares encontrados: {len(casos)}")
-                return "\n".join(lineas)
+            if isinstance(inv, dict):
+                # Saltar bloque de lead si hay búsqueda libre de empresas/etapas
+                tiene_lead = inv.get("lead") is not None
+                tiene_empresas = inv.get("empresas") is not None
+                tiene_oportunidades_etapa = inv.get("oportunidades_etapa") is not None
+                tiene_nombre_buscado = inv.get("nombre_empresa_buscado") is not None
+                tiene_id_buscado = inv.get("empresa_id_buscado") is not None
+
+                if tiene_lead and not (tiene_empresas or tiene_oportunidades_etapa or tiene_nombre_buscado or tiene_id_buscado):
+                    if inv.get("estado") != "sin_lead_id":
+                        lead = inv.get("lead", {})
+                        casos = inv.get("casos_similares", [])
+                        lineas = [f"🔍 **Investigador** ha completado la investigación."]
+                        if lead and isinstance(lead, dict):
+                            lineas.append(f"- Empresa: {lead.get('nombre', 'N/A')}")
+                            lineas.append(f"- Industria: {lead.get('industria', 'N/A')}")
+                            lineas.append(f"- Tamaño: {lead.get('tamaño', 'N/A')}")
+                            lineas.append(f"- Región: {lead.get('region', 'N/A')}")
+                        if casos:
+                            lineas.append(f"- Casos similares encontrados: {len(casos)}")
+                        return "\n".join(lineas)
+
+                # Empresas encontradas por sector/región (búsqueda libre sin ID)
+                if tiene_empresas:
+                    filtros = inv.get("filtros", {})
+                    filtro_txt = ", ".join(f"{k}: {v}" for k, v in filtros.items())
+                    lineas = [f"🔍 **Empresas encontradas** ({filtro_txt}):"]
+                    for emp in inv["empresas"][:10]:
+                        nombre = emp.get("nombre", "N/A")
+                        industria = emp.get("industria", "N/A")
+                        region = emp.get("region", "N/A")
+                        tamaño = emp.get("tamaño", "N/A")
+                        lineas.append(f"- {nombre} ({industria}, {tamaño}, {region})")
+                    lineas.append(f"\nTotal: {len(inv['empresas'])} empresa(s).")
+                    return "\n".join(lineas)
+
+                # Empresa buscada por nombre (sin ID específico)
+                if tiene_nombre_buscado:
+                    lead = inv.get("lead")
+                    nombre_buscado = inv["nombre_empresa_buscado"]
+                    lineas = [f"🔍 **Ficha de {nombre_buscado}**"]
+                    if lead and isinstance(lead, dict):
+                        if lead.get("industria"):
+                            lineas.append(f"- Industria: {lead['industria']} ({lead.get('tamaño', 'N/A')}, {lead.get('region', 'N/A')})")
+                        opps = lead.get("oportunidades") or []
+                        opp_activas = [o for o in opps if o.get("etapa") not in ("cerrado_ganado", "cerrado_perdido")]
+                        if opp_activas:
+                            opp = opp_activas[0]
+                            etapa = opp.get("etapa", "N/A")
+                            lineas.append(f"- Etapa actual: **{etapa}**")
+                            if opp.get("valor_estimado"):
+                                try:
+                                    valor = float(opp["valor_estimado"])
+                                    valor_str = f"${valor/1_000_000:.1f}M" if valor >= 1_000_000 else f"${valor:,.0f}"
+                                except (ValueError, TypeError):
+                                    valor_str = "$0"
+                                lineas.append(f"- Valor estimado: {valor_str}")
+                        else:
+                            lineas.append("- Sin oportunidades activas.")
+                    else:
+                        lineas.append("- No se encontraron detalles de la empresa.")
+                    return "\n".join(lineas)
+
+                # Empresa buscada por ID numérico
+                if tiene_id_buscado:
+                    lead = inv.get("lead")
+                    empresa_id = inv["empresa_id_buscado"]
+                    lineas = [f"🔍 **Ficha de empresa ID {empresa_id}**"]
+                    if lead and isinstance(lead, dict):
+                        nombre = lead.get("nombre", f"Empresa {empresa_id}")
+                        lineas[0] = f"🔍 **Ficha de {nombre}**"
+                        if lead.get("industria"):
+                            lineas.append(f"- Industria: {lead['industria']} ({lead.get('tamaño', 'N/A')}, {lead.get('region', 'N/A')})")
+                        opps = lead.get("oportunidades") or []
+                        opp_activas = [o for o in opps if o.get("etapa") not in ("cerrado_ganado", "cerrado_perdido")]
+                        if opp_activas:
+                            opp = opp_activas[0]
+                            etapa = opp.get("etapa", "N/A")
+                            lineas.append(f"- Etapa actual: **{etapa}**")
+                            if opp.get("valor_estimado"):
+                                try:
+                                    valor = float(opp["valor_estimado"])
+                                    valor_str = f"${valor/1_000_000:.1f}M" if valor >= 1_000_000 else f"${valor:,.0f}"
+                                except (ValueError, TypeError):
+                                    valor_str = "$0"
+                                lineas.append(f"- Valor estimado: {valor_str}")
+                        else:
+                            lineas.append("- Sin oportunidades activas.")
+                    else:
+                        lineas.append("- No se encontraron detalles de la empresa.")
+                    return "\n".join(lineas)
+
+                # Oportunidades por etapa
+                if tiene_oportunidades_etapa:
+                    etapa_txt = inv.get("etapa", "desconocida")
+                    opps_lista = inv["oportunidades_etapa"]
+                    lineas = [f"📋 **Oportunidades en etapa: {etapa_txt}**"]
+                    for opp in opps_lista[:10]:
+                        opp_id = opp.get("oportunidad_id", opp.get("id", "?"))
+                        nombre = opp.get("oportunidad_nombre") or opp.get("nombre", "N/A")
+                        empresa = opp.get("empresa_nombre", "N/A")
+                        valor = opp.get("valor_estimado", 0) or 0
+                        try:
+                            valor = float(valor)
+                            valor_str = f"${valor/1_000_000:.1f}M" if valor >= 1_000_000 else f"${valor:,.0f}"
+                        except (ValueError, TypeError):
+                            valor_str = "$0"
+                        lineas.append(f"- #{opp_id} {nombre} — {empresa} — {valor_str}")
+                    lineas.append(f"\nTotal: {len(opps_lista)} oportunidad(es).")
+                    return "\n".join(lineas)
+
+                # Estados sin resultado
+                if inv.get("estado") in ("sin_lead_id", "sin_criterios_busqueda"):
+                    return "No encontré información que coincida con tu búsqueda. ¿Podrías especificar el nombre de una empresa, un sector o una región?"
 
         # Si se generó una propuesta
         if "generar_propuesta" in resultados:
