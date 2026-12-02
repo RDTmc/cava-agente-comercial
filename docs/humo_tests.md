@@ -69,7 +69,34 @@ AGENT  agent.planificar         6325 ms
 6.5 s en frío incluye la carga del modelo de embeddings del proceso. En caliente
 la misma consulta ronda decenas de milisegundos (solo tools, sin LLM).
 
+## H01, H03–H06 — Resultados (2026-12-02)
+
+**Script:** `scripts/humo_tests.py` (requiere servidor detenido por el lock de DuckDB).
+**Salida cruda:** `docs/humo_resultados.json`.
+
+| ID | Check | Resultado |
+| --- | --- | --- |
+| H01 | Saludo responde sin error | PASA (1.480 ms, `orquestador`, `trace_id`) |
+| H03 | Dashboard sin excepción, KPIs + tablas | PASA (8 métricas, 2 tablas, 0 excepciones) |
+| H04 | Métricas: periodo, p95 y toggle | PASA (10 métricas, 3 tablas, 1 toggle) |
+| H05 | Seguridad antes del LLM | PASA (1.000/1.000 bloqueos, 0,004 ms prom/p95, 0 tools, 0 LLM) |
+| H06 | Redacción con estructura | PASA (email 496 chars/145 ms; plantilla 930 chars/102 ms) |
+
+**H05** valida además que el filtro es previo al modelo: el agente responde sin
+herramientas y con `llamadas_llm_turno = 0`. El diccionario tiene 73 palabras
+(supera el mínimo de ~50) y 5 políticas.
+
+**H06** comprueba que el email trae `Asunto`, `Estimad` y la empresa del CRM, y
+que la plantilla incluye `Alcance`, `Cronograma` e `Inversión`. Ambos artefactos
+son deterministas, por eso la latencia es de decenas de milisegundos.
+
 ## Estado
 
-- H02: **PASA**.
-- H01, H03, H04, H05, H06: pendientes de ejecución.
+- H01: **PASA**.
+- H02: **PASA** (9/9).
+- H03: **PASA**.
+- H04: **PASA**.
+- H05: **PASA**.
+- H06: **PASA**.
+
+Resultado global: **6/6**. Reproducir con `python scripts/humo_tests.py`.

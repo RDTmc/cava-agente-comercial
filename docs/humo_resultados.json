@@ -1,0 +1,45 @@
+{
+  "fecha": "2026-12-02 10:40:05",
+  "checks": {
+    "H01": {
+      "pasa": true,
+      "latencia_ms": 1480,
+      "agente": "orquestador",
+      "trace_id": "tr_d12536235343"
+    },
+    "H03": {
+      "pasa": true,
+      "excepciones": [],
+      "errores": [],
+      "metricas": 8,
+      "tablas": 2,
+      "toggles": 0
+    },
+    "H04": {
+      "pasa": true,
+      "excepciones": [],
+      "errores": [],
+      "metricas": 10,
+      "tablas": 3,
+      "toggles": 1
+    },
+    "H05": {
+      "pasa": "tr_83c1d8ecd9ec",
+      "palabras_peligrosas": 73,
+      "bloqueadas": "1000/1000",
+      "latencia_prom_ms": 0.004,
+      "latencia_p95_ms": 0.004,
+      "tools": [],
+      "llamadas_llm": 0
+    },
+    "H06": {
+      "pasa": true,
+      "email_latencia_ms": 145,
+      "plantilla_latencia_ms": 102,
+      "email_len": 496,
+      "plantilla_len": 930
+    }
+  },
+  "pasa": 5,
+  "total": 5
+}

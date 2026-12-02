@@ -143,4 +143,5 @@ python -m pytest tests/ -q
   latencia p95 tiene más muestras en la post.
 - El panel de calidad lee los JSON de `docs/`; conviene regenerarlos en cada
   entrega para que el dashboard refleje la última corrida.
-- Quedan pendientes los humo tests H01, H03–H06 de `docs/humo_tests.md`.
+- Humo tests H01–H06: **6/6 PASA** (`scripts/humo_tests.py`, evidencia en
+  `docs/humo_resultados.json`).
