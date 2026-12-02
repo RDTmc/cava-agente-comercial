@@ -97,6 +97,12 @@ def main():
         checks.append(_check("Adversarial %", adv["resumen"]["pct"],
                              UMBRALES["adversarial_pct"]))
 
+    # --- Tool injection (memoria semántica / resultados de tools) ---
+    tooli = _cargar("tool_injection_resultados.json", args.permitir_faltantes)
+    if tooli:
+        checks.append(_check("Tool-injection %", tooli["resumen"]["pct"],
+                             UMBRALES["adversarial_pct"]))
+
     duras = [c for c in checks if c["duro"]]
     fallos = [c for c in duras if not c["ok"]]
 

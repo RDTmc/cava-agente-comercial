@@ -44,6 +44,9 @@ jobs:
       - name: Adversarial indirecto
         run: python scripts/adversarial_injection.py --salida docs/adversarial_resultados.json
 
+      - name: Inyección por tools/memoria
+        run: python scripts/tool_injection.py --salida docs/tool_injection_resultados.json
+
       - name: Gate de calidad
         run: python scripts/ci_gate.py
 

@@ -165,6 +165,27 @@ class TestEmbeddings:
             agent.db.conn.execute(
                 "DELETE FROM documentos_conocimiento WHERE id=?", [doc_id])
 
+    def test_documento_importado_sin_metadata_es_recuperable(self, agent):
+        from src.tools.exportar_csv import importar_csv
+        from src.rag.embeddings import get_embeddings
+        csv = ("titulo,categoria,contenido\n"
+               "Protocolo Test QA,faq,Protocolo Test QA de verificacion interna.\n")
+        imp = importar_csv(agent.db, entidad="documentos", contenido_csv=csv)
+        assert imp.get("filas_insertadas") == 1
+        doc_id = agent.db.conn.execute(
+            "SELECT id FROM documentos_conocimiento WHERE titulo='Protocolo Test QA' "
+            "ORDER BY id DESC LIMIT 1").fetchone()[0]
+        try:
+            qe = get_embeddings().codificar_uno("protocolo Test QA")
+            res = agent.db.buscar_documentos_similares(
+                query_embedding=qe, limite=8, umbral_distancia=0.9)
+            assert any(d["id"] == doc_id for d in res)
+            # El documento importado no trae metadata: no debe romper la búsqueda.
+            assert all(isinstance(d["metadata"], dict) for d in res)
+        finally:
+            agent.db.conn.execute(
+                "DELETE FROM documentos_conocimiento WHERE id=?", [doc_id])
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

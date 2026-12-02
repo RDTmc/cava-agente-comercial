@@ -240,7 +240,8 @@ class CAVADatabase:
         return [
             {
                 "id": r[0], "titulo": r[1], "categoria": r[2],
-                "contenido": r[3], "metadata": json.loads(r[4]),
+                "contenido": r[3],
+                "metadata": json.loads(r[4]) if r[4] else {},
                 "distancia": r[5]
             }
             for r in rows
