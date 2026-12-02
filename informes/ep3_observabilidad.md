@@ -202,10 +202,12 @@ revisado y validado por los integrantes.
 
 ## 12. Referencias (APA 7.ª)
 
-Arize AI. (2024). *OpenInference: OpenTelemetry-based semantic conventions for
-AI*. https://github.com/Arize-ai/openinference
+Arize AI. (2026). *OpenInference: OpenTelemetry-based semantic conventions for
+AI* [Computer software]. GitHub. Recuperado el 2 de diciembre de 2026, de
+https://github.com/Arize-ai/openinference
 
-DuckDB Foundation. (2024). *DuckDB documentation*. https://duckdb.org/docs/
+DuckDB Foundation. (2026). *DuckDB* [Computer software]. GitHub. Recuperado el 2
+de diciembre de 2026, de https://github.com/duckdb/duckdb
 
 Es, S., James, J., Espinosa-Anke, L., & Schockaert, S. (2023). *RAGAS: Automated
 evaluation of retrieval augmented generation*. arXiv.
@@ -219,8 +221,8 @@ https://eur-lex.europa.eu/eli/reg/2024/1689/oj
 International Organization for Standardization. (2023). *ISO/IEC 42001:2023 —
 Information technology — Artificial intelligence — Management system*.
 
-LangChain. (2024). *LangGraph documentation*.
-https://langchain-ai.github.io/langgraph/
+LangChain. (2026). *LangGraph* [Computer software]. GitHub. Recuperado el 2 de
+diciembre de 2026, de https://github.com/langchain-ai/langgraph
 
 Lewis, P., Perez, E., Piktus, A., et al. (2020). Retrieval-Augmented Generation
 for knowledge-intensive NLP tasks. *Advances in Neural Information Processing
@@ -245,11 +247,12 @@ Risk Management Framework: Generative Artificial Intelligence Profile* (NIST AI
 National Institute of Standards and Technology. (2026). *Concept note: AI RMF
 Profile on Trustworthy AI in Critical Infrastructure*. https://www.nist.gov/itl/ai-risk-management-framework
 
-OpenTelemetry Authors. (2024). *OpenTelemetry documentation*.
-https://opentelemetry.io/docs/
-
-OpenTelemetry Authors. (2025). *Generative AI semantic conventions*.
+OpenTelemetry Authors. (2025). *Generative AI semantic conventions* [Computer
+software]. GitHub. Recuperado el 2 de diciembre de 2026, de
 https://github.com/open-telemetry/semantic-conventions-genai
+
+OpenTelemetry Authors. (2026). *OpenTelemetry documentation*. Recuperado el 2 de
+diciembre de 2026, de https://opentelemetry.io/docs/
 
 OWASP GenAI Security Project. (2025). *OWASP Top 10 for Large Language Model
 Applications 2025*. https://genai.owasp.org/llm-top-10/
@@ -261,7 +264,8 @@ Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using
 Siamese BERT-networks. *Proceedings of EMNLP-IJCNLP 2019*.
 https://arxiv.org/abs/1908.10084
 
-Streamlit. (2024). *Streamlit documentation*. https://docs.streamlit.io
+Streamlit. (2026). *Streamlit* [Computer software]. GitHub. Recuperado el 2 de
+diciembre de 2026, de https://github.com/streamlit/streamlit
 
 Zheng, L., Chiang, W.-L., Sheng, Y., et al. (2023). Judging LLM-as-a-Judge with
 MT-Bench and Chatbot Arena. *Advances in Neural Information Processing Systems,
