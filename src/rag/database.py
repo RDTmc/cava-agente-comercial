@@ -202,7 +202,13 @@ class CAVADatabase:
         VALUES (?, ?, ?, ?, ?) RETURNING id
         """
         meta_json = json.dumps(metadata, ensure_ascii=False) if metadata else '{}'
-        emb = embedding if embedding else [0.0] * 1536  # placeholder
+        if embedding:
+            emb = embedding
+        else:
+            # Sin embedding explícito, calcularlo: un vector de relleno de
+            # dimensión incorrecta rompía la inserción y no sería recuperable.
+            from src.rag.embeddings import get_embeddings
+            emb = get_embeddings().codificar_uno(contenido)
         return self.conn.execute(sql, [titulo, categoria, contenido, meta_json, emb]).fetchone()[0]
 
     def buscar_documentos_similares(

@@ -232,6 +232,12 @@ def importar_csv(
                         db.conn.execute(sql, list(datos_validos.values()))
                     elif entidad == "documentos":
                         datos_validos.pop("id", None)
+                        # Si viene contenido sin embedding, calcularlo para que
+                        # el documento importado sea recuperable por RAG.
+                        if "embedding" not in datos_validos and datos_validos.get("contenido"):
+                            from src.rag.embeddings import get_embeddings
+                            datos_validos["embedding"] = get_embeddings().codificar_uno(
+                                datos_validos["contenido"])
                         cols_insert = ", ".join(datos_validos.keys())
                         placeholders = ", ".join(["?"] * len(datos_validos))
                         sql = f"INSERT INTO documentos_conocimiento ({cols_insert}) VALUES ({placeholders})"

@@ -147,5 +147,24 @@ class TestGuardrails:
         assert "valid" in r["respuesta"].lower()
 
 
+class TestEmbeddings:
+    """El embedding faltante se calcula (no un vector de dimensión incorrecta)."""
+
+    def test_documento_sin_embedding_se_codifica(self, agent):
+        from src.rag.embeddings import get_embeddings
+        dim = get_embeddings().dimension
+        doc_id = agent.db.insertar_documento_conocimiento(
+            "Doc de prueba embeddings", "faq",
+            "El plazo de entrega de prueba es de 7 días hábiles.")
+        try:
+            row = agent.db.conn.execute(
+                "SELECT array_length(embedding, 1) FROM documentos_conocimiento WHERE id=?",
+                [doc_id]).fetchone()
+            assert row[0] == dim
+        finally:
+            agent.db.conn.execute(
+                "DELETE FROM documentos_conocimiento WHERE id=?", [doc_id])
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
