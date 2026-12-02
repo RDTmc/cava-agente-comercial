@@ -52,15 +52,16 @@ Resolver el problema de **herramientas desconectadas y procesos manuales** en CA
 
 ## 🤖 Agentes y Modelos (OpenRouter)
 
-| Agente | Modelo | Rol | Costo |
-|--------|--------|-----|-------|
-| **Orquestador** | `nvidia/nemotron-3-ultra-550b-a55b:free` | Routing, razonamiento complejo, coordinación | **Gratis** |
-| **Investigador** | `z-ai/glm-5.3-flash` | Tools calling, JSON schemas, investigación | **Gratis** |
-| **Director Comercial** | `nvidia/nemotron-3-ultra-550b-a55b:free` | Decisiones pipeline, autonomía G/Y/R | **Gratis** |
-| **Redactor** | `qwen/qwen3.7-flash` | Generación docs largos, RAG intensivo | **Gratis** |
-| **Ligero/Tests** | `nvidia/nemotron-3.5-lightning:free` / `openai/gpt-oss-20b` | Tareas rápidas, validación masiva | **Gratis / $0.008/1M** |
+| Agente | Modelo (por defecto en `.env`) | Rol |
+|--------|--------|-----|
+| **Orquestador** | `z-ai/glm-5.3-flash` | Routing, razonamiento, coordinación |
+| **Investigador** | `z-ai/glm-5.3-flash` | Tools calling, JSON schemas, investigación |
+| **Director Comercial** | `z-ai/glm-5.3-flash` | Decisiones pipeline, autonomía G/Y/R |
+| **Redactor** | `qwen/qwen3.7-flash` | Generación de documentos largos |
+| **Ligero / Juez (evaluación)** | configurable (`MODEL_LIGERO`) | Tareas rápidas, juez LLM |
 
 > Todos los modelos corren en la nube (OpenRouter). **Cero GPU local requerida.**
+> Los modelos se configuran por variable de entorno (`.env`); ver `config/settings.py`.
 
 ---
 
@@ -69,7 +70,7 @@ Resolver el problema de **herramientas desconectadas y procesos manuales** en CA
 - **Cero Docker / Cero servicios** — Archivo único `data/cava.duckdb` (~50 MB)
 - **RAM mínima** — ~50-100 MB total
 - **SQL compatible 1:1 con pgvector** — Operador `<=>` (coseno), tipo `FLOAT[n]`, índices HNSW
-- **Migración futura trivial** — Cambiar `CREATE TABLE ... embedding FLOAT[1536]` → `embedding vector(1536)` + `CREATE EXTENSION vector`
+- **Migración futura trivial** — Cambiar `CREATE TABLE ... embedding FLOAT[384]` → `embedding vector(384)` + `CREATE EXTENSION vector`
 
 **Tablas principales:**
 - `empresas`, `contactos`, `oportunidades`, `actividades`, `propuestas` (CRM)
@@ -140,15 +141,26 @@ Usuario: "Envía seguimiento a oportunidad #5 por email"
 
 ---
 
-## 🧪 Testing
+## 🧪 Testing y evaluación
 
 ```bash
-# Tests unitarios + integración + E2E
-pytest tests/ -v --cov=src
+# Tests unitarios + integración + E2E (81 tests)
+pytest tests/ -q
 
-# Verificar LLM connectivity
-python scripts/verify_llm.py
+# Suites de evaluación EP3 (requieren detener el servidor por el lock de DuckDB)
+python scripts/evaluar_bateria.py            # 20 preguntas (precisión/latencia/consistencia)
+python scripts/evaluar_golden.py             # Golden Dataset (166 casos)
+python scripts/juez_llm.py --calibrar        # calibración del juez LLM
+python scripts/juez_llm.py                   # faithfulness / relevance + cola humana
+python scripts/chaos_resilience.py           # 429/503, timeout BD, distractores, drift
+python scripts/adversarial_injection.py      # inyección indirecta en documentos
+python scripts/tool_injection.py             # inyección por tools / memoria semántica
+python scripts/multiturn_tests.py            # conversación multi-turno
+python scripts/ci_gate.py                    # gate de calidad (exit != 0 bloquea)
+python scripts/generar_figuras.py            # figuras del informe (informes/figuras/)
 ```
+
+Ver `docs/plan_pruebas_avanzado.md` para el marco completo de evaluación.
 
 ---
 
@@ -162,39 +174,40 @@ cava-agente-comercial/
 │   ├── schema.sql               # Esquema DuckDB + VSS (compatible pgvector)
 │   └── cava.duckdb              # BD generada (gitignored)
 ├── scripts/
-│   ├── seed_data.py             # Genera 20 empresas + 12 docs + 7 hechos
-│   └── verify_llm.py            # Test conectividad OpenRouter
+│   ├── seed_data.py             # Genera 21 empresas + 12 docs + hechos + CRM
+│   ├── evaluar_bateria.py       # batería de 20 preguntas
+│   ├── evaluar_golden.py        # Golden Dataset (166 casos)
+│   ├── juez_llm.py              # juez LLM (faithfulness/relevance)
+│   ├── chaos_resilience.py      # caos y degradación
+│   ├── adversarial_injection.py # inyección indirecta (documentos)
+│   ├── tool_injection.py        # inyección (tools/memoria)
+│   ├── multiturn_tests.py       # conversación multi-turno
+│   ├── ci_gate.py               # gate de CI/CD
+│   ├── generar_figuras.py       # figuras del informe
+│   └── analizar_observabilidad.py  # análisis de spans
 ├── src/
 │   ├── agent/
 │   │   ├── core.py              # CAVAAgent + LangGraph StateGraph
 │   │   ├── planner.py           # Planificador adaptativo (Plan/PlanStep)
+│   │   ├── security_filter.py   # Filtro de seguridad (entrada)
+│   │   ├── observability.py     # Spans OpenInference (AGENT/LLM/TOOL/RETRIEVER)
 │   │   └── memory/
 │   │       ├── short_term.py    # Buffer conversacional (ventana deslizante)
 │   │       └── long_term.py     # Semántica (HNSW) + Episódica (logs)
 │   ├── rag/
 │   │   ├── database.py          # CAVADatabase wrapper DuckDB
-│   │   └── embeddings.py        # SBERT local (paraphrase-multilingual-MiniLM-L12-v2)
-│   ├── tools/                   # 6 Tools function-calling
-│   │   ├── consultar_lead.py
-│   │   ├── actualizar_crm.py
-│   │   ├── generar_propuesta.py
-│   │   ├── validar_politica.py
-│   │   ├── notificar_cliente.py
-│   │   └── buscar_casos.py
-│   └── observability/           # Métricas, logging (para EP3)
+│   │   └── embeddings.py        # SBERT local (paraphrase-multilingual-MiniLM-L12-v2, 384d)
+│   └── tools/                   # 9 Tools function-calling
+│       ├── consultar_lead.py · actualizar_crm.py · generar_propuesta.py
+│       ├── validar_politica.py · notificar_cliente.py · buscar_casos.py
+│       └── exportar_csv.py (export/import) · calcular_score_lead.py
 ├── streamlit_app/
 │   └── app.py                   # Chat + Dashboard + Métricas + CRM Explorer
-├── tests/
-│   ├── test_tools.py
-│   ├── test_planner.py
-│   └── test_e2e.py
-├── docs/
-│   ├── arquitectura/            # Diagramas, decisiones
-│   └── ...
-└── informes/
-    ├── ep1_diseno.md            # Informe EP1 (este repo)
-    ├── ep2_agente_funcional.md  # Informe EP2 (pendiente)
-    └── ep3_observabilidad.md    # Informe EP3 (pendiente)
+├── tests/                       # 81 tests (agent, planner, tools, memory)
+├── informes/
+│   ├── ep3_observabilidad.md    # Informe EP3
+│   └── figuras/                 # Figuras del informe (PNG)
+└── docs/                        # Documentación técnica y evidencias (JSON)
 ```
 
 ---
@@ -203,9 +216,9 @@ cava-agente-comercial/
 
 | Evaluación | Estado | Entregable |
 |------------|--------|------------|
-| **EP1** Diseño Solución LLM+RAG | ✅ Completado | `informes/ep1_diseno.md` + repo base |
-| **EP2** Agente Funcional | 🚧 En progreso | Código funcional + `informes/ep2_agente_funcional.md` |
-| **EP3** Observabilidad | ⏳ Pendiente | Grafana/Streamlit dashboard + `informes/ep3_observabilidad.md` |
+| **EP1** Diseño Solución LLM+RAG | ✅ Completado | repo base |
+| **EP2** Agente Funcional | ✅ Completado | código funcional + tests |
+| **EP3** Observabilidad | ✅ Completado | dashboard Streamlit + `informes/ep3_observabilidad.md` |
 
 Cada parcial es **acumulativo**: EP2 extiende EP1, EP3 extiende EP2.
 
@@ -232,7 +245,7 @@ Para mayor calidad (costo CPU): cambiar a `intfloat/multilingual-e5-base` (768 d
 CREATE EXTENSION vector;
 
 -- 2. Tablas CRM: id SERIAL → BIGSERIAL, defaults iguales
--- 3. Tablas vectoriales: embedding FLOAT[1536] → vector(1536)
+-- 3. Tablas vectoriales: embedding FLOAT[384] → vector(384)
 -- 4. Índices: USING hnsw (embedding vector_cosine_ops) WITH (m=16, ef_construction=64)
 -- 5. Consultas: embedding <=> $1 (IDÉNTICO en DuckDB y pgvector)
 ```
