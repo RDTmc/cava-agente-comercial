@@ -555,14 +555,21 @@ class CAVAAgent:
             r'ficha de\s+(.+?)(?:\s+y\s+|\?|$|¿|$)',
             r'(?:el\s+)?estado de\s+(.+?)(?:\s+y\s+|\?|$|¿|$)',
             r'(?:la\s+)?situación de\s+(.+?)(?:\s+y\s+|\?|$|¿|$)',
-            r'(?:la\s+)?empresa\s+([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ&.\- ]+?)(?:\s+y\s+|\?|$|¿|$)',
+            r'\b(?:email|correo)(?:\s+de\s+seguimiento)?\s+para\s+(.+?)(?:\s+y\s+|\?|$|¿|$)',
+            r'\bpara\s+((?-i:[A-ZÁÉÍÓÚÑ])[\wÁÉÍÓÚÑáéíóúñ&.\- ]+?)'
+            r'(?:\s+y\s+|\?|$|¿|$)',
+            r'(?:la\s+)?empresa\s+((?-i:[A-ZÁÉÍÓÚÑ])[\wÁÉÍÓÚÑáéíóúñ&.\- ]+?)'
+            r'(?:\s+y\s+|\?|$|¿|$)',
         ]
         for patron in patrones:
             m = re.search(patron, mensaje, re.IGNORECASE)
             if m:
                 nombre = m.group(1).strip().rstrip('.,;: ')
-                if nombre:
-                    return nombre
+                bajo = nombre.lower()
+                if not nombre or bajo.startswith(("la ", "el ", "los ", "las ",
+                                                  "una ", "un ", "oportunidad")):
+                    continue
+                return nombre
         return None
 
     @staticmethod
@@ -780,23 +787,194 @@ class CAVAAgent:
         return {"estado": "sin_criterios_busqueda"}
 
     def _ejecutar_director_comercial(self, state: AgentState) -> Dict:
-        """Lógica simplificada de director comercial."""
+        """Lógica del director comercial: resumen, conteo y priorización.
+
+        `obtener_pipeline()` devuelve todos los registros (incluye cerradas).
+        Aquí se separan las activas para no reportar 12 cuando hay 8.
+        """
         pipeline = self._ejecutar_db_con_span(
             state, "obtener_pipeline", self.db.obtener_pipeline
         )
-        return {"pipeline_revisado": len(pipeline), "acciones_sugeridas": ["seguimiento", "propuesta"]}
+        mensaje = (state.mensaje_usuario or "").lower()
+        cerradas = {"cerrado_ganado", "cerrado_perdido"}
+        activas = [o for o in pipeline if (o.get("etapa") or "") not in cerradas]
+
+        def _valor(o) -> float:
+            try:
+                return float(o.get("valor_estimado") or 0)
+            except (TypeError, ValueError):
+                return 0.0
+
+        por_etapa: Dict[str, int] = {}
+        for o in activas:
+            etapa = o.get("etapa") or "sin_etapa"
+            por_etapa[etapa] = por_etapa.get(etapa, 0) + 1
+
+        top = sorted(activas, key=_valor, reverse=True)[:5]
+        prioriza = any(k in mensaje for k in
+                       ("prioriza", "priorizar", "por valor", "ranking", "top "))
+        cuenta = any(k in mensaje for k in
+                     ("cuántas", "cuantas", "cuántos", "cuantos",
+                      "cuántas oportunidades", "cuantas oportunidades"))
+
+        return {
+            "pipeline_revisado": len(activas),
+            "total_activas": len(activas),
+            "total_registros": len(pipeline),
+            "valor_total": round(sum(_valor(o) for o in activas), 2),
+            "por_etapa": por_etapa,
+            "top_oportunidades": [
+                {
+                    "id": o.get("oportunidad_id"),
+                    "nombre": o.get("oportunidad_nombre"),
+                    "empresa": o.get("empresa_nombre"),
+                    "etapa": o.get("etapa"),
+                    "valor": round(_valor(o), 2),
+                }
+                for o in top
+            ],
+            "prioriza": prioriza,
+            "cuenta": cuenta,
+            "acciones_sugeridas": ["seguimiento", "propuesta"],
+        }
 
     def _ejecutar_redaccion(self, tarea: Dict, state: AgentState) -> Dict:
-        """Lógica simplificada de redacción."""
+        """Lógica de redacción: propuesta, email o plantilla.
+
+        Para emails/plantillas usa el LLM del redactor (no el orquestador) y
+        entrega siempre el artefacto: si faltan datos, usa marcadores [ ] en
+        lugar de pedir contexto antes de redactar.
+        """
         opp_id = tarea.get("oportunidad_id") or state.oportunidad_id
         if opp_id:
             resultado = self._llamar_tool(generar_propuesta, self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, oportunidad_id=opp_id)
             return resultado
-        # Sin oportunidad: responder la consulta general con el LLM del orquestador
+
         consulta = tarea.get("consulta") or state.mensaje_usuario or "Saludo del usuario"
-        # Incluir historial de la conversación (a nivel de agente, persiste entre turnos)
-        mensajes = [
-            SystemMessage(content=(
+        msg = consulta.lower()
+        es_email = any(k in msg for k in ("email", "correo", "seguimiento"))
+        es_plantilla = "plantilla" in msg
+
+        # Contexto de la empresa mencionada (si la hay) para personalizar
+        contexto_crm = ""
+        crm = {
+            "empresa": "", "contacto": "", "cargo": "",
+            "oportunidad": "", "etapa": "", "valor": "",
+        }
+        if es_email or es_plantilla:
+            nombre = self._extraer_nombre_empresa(consulta)
+            if nombre:
+                try:
+                    lead = self._llamar_tool(
+                        consultar_lead, self.db,
+                        trace_id=state.trace_id,
+                        parent_span_id=state.span_id_actual,
+                        nombre_empresa=nombre,
+                    )
+                    if isinstance(lead, dict) and not lead.get("error"):
+                        crm["empresa"] = lead.get("nombre") or nombre
+                        partes = [f"Empresa: {crm['empresa']}"]
+                        if lead.get("industria"):
+                            partes.append(f"Industria: {lead['industria']}")
+                        contactos = lead.get("contactos") or []
+                        if contactos:
+                            c = contactos[0]
+                            crm["contacto"] = c.get("nombre") or ""
+                            crm["cargo"] = c.get("cargo") or ""
+                        opps = [o for o in (lead.get("oportunidades") or [])
+                                if o.get("etapa") not in ("cerrado_ganado", "cerrado_perdido")]
+                        if opps:
+                            opp = opps[0]
+                            try:
+                                valor = float(opp.get("valor_estimado") or 0)
+                                valor_txt = (f"${valor / 1_000_000:.1f}M"
+                                             if valor >= 1_000_000 else f"${valor:,.0f}")
+                            except (TypeError, ValueError):
+                                valor_txt = "N/A"
+                            crm.update(
+                                oportunidad=opp.get("nombre") or "",
+                                etapa=opp.get("etapa") or "",
+                                valor=valor_txt,
+                            )
+                            partes.append(
+                                f"Oportunidad: {crm['oportunidad']} "
+                                f"(etapa {crm['etapa']}, {valor_txt})"
+                            )
+                        contexto_crm = "\n".join(partes)
+                except Exception:
+                    contexto_crm = ""
+
+        if es_plantilla:
+            # Una plantilla es un documento estructural: generarla de forma
+            # determinista garantiza que esté completa (sin truncamientos por
+            # tokens de razonamiento) y con latencia de milisegundos.
+            cabecera = "**Plantilla de propuesta comercial — CAVA**"
+            if contexto_crm:
+                primera = contexto_crm.splitlines()[0]
+                cabecera += f"\n\n_{primera}_"
+            return {
+                "texto": "\n".join([
+                    cabecera,
+                    "",
+                    "**1) Contexto / necesidad**",
+                    "- Situación actual del cliente y necesidad detectada: [describir]",
+                    "- Objetivo del cliente: [reducir costos / estandarizar compras / asegurar abastecimiento]",
+                    "",
+                    "**2) Alcance**",
+                    "- Productos y servicios incluidos: [papelería, escritorio, almacenamiento]",
+                    "- Cantidades estimadas y frecuencia de reposición: [mensual / trimestral]",
+                    "- Exclusiones: [indicar lo que no está incluido]",
+                    "",
+                    "**3) Cronograma**",
+                    "- Fase 1 — Diagnóstico y acuerdo de catálogo: [plazo]",
+                    "- Fase 2 — Primera entrega: [plazo]",
+                    "- Fase 3 — Reposición y seguimiento: [periodicidad]",
+                    "",
+                    "**4) Inversión y condiciones**",
+                    "- Inversión estimada: [$ monto o porcentaje de ahorro]",
+                    "- Condiciones de pago: [contado / 30 días]",
+                    "- Vigencia de la oferta: [15 días]",
+                    "",
+                    "**5) Próximos pasos**",
+                    "- Validación de la propuesta con [contacto]",
+                    "- Firma de conformidad y alta de cuenta corporativa",
+                    "- Contacto CAVA: [nombre, email, teléfono]",
+                ]),
+            }
+        elif es_email:
+            # Email de seguimiento: documento estructurado que se arma con los
+            # datos reales del CRM. Determinista => sin truncamientos, sin
+            # llamada LLM innecesaria y latencia de milisegundos.
+            empresa = crm["empresa"] or "[Nombre de la empresa]"
+            saludo = (f"Estimado/a {crm['contacto']}"
+                      if crm["contacto"] else f"Estimado/a equipo de {empresa}")
+            if crm["oportunidad"]:
+                referencia = (
+                    f"la propuesta **{crm['oportunidad']}**"
+                    + (f" (etapa {crm['etapa']}, {crm['valor']})" if crm["etapa"] else "")
+                )
+            else:
+                referencia = "nuestra propuesta de artículos de oficina"
+            return {
+                "texto": "\n".join([
+                    f"**Asunto:** Seguimiento — {crm['oportunidad'] or 'Propuesta comercial CAVA'}",
+                    "",
+                    f"{saludo}:",
+                    "",
+                    f"Me pongo en contacto para retomar la conversación sobre {referencia}.",
+                    "Quería saber si pudieron revisarla y si tienen alguna duda sobre el "
+                    "alcance, los precios o los tiempos de entrega.",
+                    "",
+                    "Quedo a disposición para agendar una llamada breve esta semana y "
+                    "ajustar la oferta a lo que necesiten.",
+                    "",
+                    "Saludos cordiales,",
+                    "[Tu nombre]",
+                    "CAVA — Artículos de Oficina",
+                ]),
+            }
+        else:
+            system = (
                 "Eres el Orquestador de CAVA, agente comercial B2B de artículos de oficina. "
                 "Responde de forma breve (máximo 3 frases), cordial y en español, "
                 "considerando el historial de la conversación. NO te presentes de nuevo "
@@ -804,13 +982,16 @@ class CAVAAgent:
                 "Si te saludan o preguntan si estás operativo, confirma que estás activo y "
                 "ofrece acciones útiles (importar leads, consultar ficha de empresa, "
                 "revisar pipeline, generar propuesta)."
-            )),
-        ]
+            )
+            llm = self.llms["orquestador"]
+            rol = "orquestador"
+
+        mensajes = [SystemMessage(content=system)]
         mensajes.extend(self._historial_conversacion[-6:])
         mensajes.append(HumanMessage(content=consulta))
         try:
             respuesta, tokens_ent, tokens_sal, lat_ms = self._invocar_con_reintentos(
-                self.llms["orquestador"], mensajes, "orquestador"
+                llm, mensajes, rol
             )
             state.tokens_entrada_ultimo = tokens_ent
             state.tokens_salida_ultimo = tokens_sal
@@ -820,7 +1001,7 @@ class CAVAAgent:
             state.llamadas_llm_turno += 1
             return {"texto": respuesta.content}
         except Exception as e:
-            return {"error": f"No se pudo generar respuesta conversacional: {e}"}
+            return {"error": f"No se pudo generar la redacción: {e}"}
 
     def _decidir_siguiente_paso(self, state: AgentState) -> str:
         """Lógica de decisión del orquestador (Green/Yellow/Red)."""
@@ -1210,6 +1391,13 @@ HERRAMIENTAS:
         if state.latencia_inicio:
             duracion_turno_ms = (datetime.now() - state.latencia_inicio).total_seconds() * 1000
 
+        # Un bloqueo del filtro de seguridad NO es un fallo del agente: es el
+        # comportamiento correcto. Se conserva la razón en error_mensaje y se
+        # marca `security.blocked`, pero no infla la tasa de error.
+        bloqueo_seguridad = bool(
+            state.error and "política de seguridad" in str(state.error)
+        )
+
         # Span AGENT raíz: cerrar con duración real del turno
         log_evento(
             trace_id=state.trace_id,
@@ -1223,9 +1411,10 @@ HERRAMIENTAS:
                 "session_id": state.session_id,
                 "agente_activo": state.agente_activo,
                 "tarea_completada": state.tarea_completada,
+                "security.blocked": bloqueo_seguridad,
                 "error": state.error,
             },
-            exito=state.error is None,
+            exito=(state.error is None) or bloqueo_seguridad,
             error=state.error,
         )
 
@@ -1244,7 +1433,7 @@ HERRAMIENTAS:
             tokens_salida=state.tokens_salida_turno or state.tokens_salida_ultimo,
             latencia_ms=int(duracion_turno_ms or state.latencia_ultimo_ms),
             modelo_usado=modelo_usado,
-            exito=state.error is None,
+            exito=(state.error is None) or bloqueo_seguridad,
             error_mensaje=state.error,
             origen=state.origen,
             trace_id=state.trace_id,
@@ -1361,13 +1550,57 @@ REGLAS:
         if "director_comercial" in resultados:
             d = resultados["director_comercial"]
             if isinstance(d, dict):
+                def _fmt_valor(v) -> str:
+                    try:
+                        v = float(v or 0)
+                    except (TypeError, ValueError):
+                        v = 0.0
+                    if abs(v) >= 1_000_000:
+                        return f"${v / 1_000_000:.1f}M"
+                    return f"${v:,.0f}"
+
+                total = d.get("total_activas", d.get("pipeline_revisado", 0))
+                valor_total = d.get("valor_total", 0)
+                por_etapa = d.get("por_etapa") or {}
+                etapa_txt = ", ".join(f"{k}: {v}" for k, v in sorted(por_etapa.items()))
+                top = d.get("top_oportunidades") or []
+
+                if d.get("prioriza") and top:
+                    lineas = ["🏆 **Oportunidades priorizadas por valor** (mayor a menor):"]
+                    for i, o in enumerate(top, 1):
+                        lineas.append(
+                            f"{i}. **{o.get('nombre', 'N/A')}** — "
+                            f"{o.get('empresa', 'N/A')} — "
+                            f"{_fmt_valor(o.get('valor'))} ({o.get('etapa', 'N/A')})"
+                        )
+                    lineas.append(
+                        f"\nTotal activas: {total} · valor total {_fmt_valor(valor_total)}."
+                    )
+                    return "\n".join(lineas)
+
+                if d.get("cuenta"):
+                    lineas = [
+                        f"📊 **Hay {total} oportunidades activas** en el pipeline.",
+                        f"- Valor total: {_fmt_valor(valor_total)}",
+                    ]
+                    if etapa_txt:
+                        lineas.append(f"- Por etapa: {etapa_txt}")
+                    return "\n".join(lineas)
+
                 lineas = [
-                    f"📊 **Director Comercial** ha revisado el pipeline.",
-                    f"- Oportunidades activas revisadas: {d.get('pipeline_revisado', 0)}",
+                    "📊 **Pipeline de oportunidades**",
+                    f"- Oportunidades activas: {total}",
+                    f"- Valor total: {_fmt_valor(valor_total)}",
                 ]
-                acciones = d.get("acciones_sugeridas", [])
-                if acciones:
-                    lineas.append(f"- Acciones sugeridas: {', '.join(acciones)}")
+                if etapa_txt:
+                    lineas.append(f"- Por etapa: {etapa_txt}")
+                if top:
+                    lineas.append("- Mayores por valor:")
+                    for o in top[:3]:
+                        lineas.append(
+                            f"  · {o.get('nombre', 'N/A')} — "
+                            f"{o.get('empresa', 'N/A')} — {_fmt_valor(o.get('valor'))}"
+                        )
                 if estado.get("requiere_aprobacion_humano"):
                     lineas.append("\n⚠️ Algunas acciones requieren tu aprobación humana.")
                 return "\n".join(lineas)

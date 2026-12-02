@@ -7,10 +7,16 @@ con filtro de periodo y serie temporal. El histórico sobrevive reinicios porque
 no vive en memoria del proceso.
 """
 
+import json
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 from src.agent.core import CAVAAgent
 from src.rag.database import CAVADatabase
+
+
+_DOCS = Path(__file__).resolve().parents[2] / "docs"
 
 
 PERIODOS = {
@@ -84,6 +90,138 @@ def _tarjeta_agente(titulo: str, desc: str, s: dict) -> str:
         '</div>'
         '</div>'
     )
+
+
+def _cargar_evaluacion(nombre: str):
+    """Cargar un JSON de evaluación desde docs/ (None si no existe)."""
+    ruta = _DOCS / nombre
+    if not ruta.exists():
+        return None
+    try:
+        return json.loads(ruta.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def _render_evaluacion_calidad():
+    """Panel de calidad: precisión, consistencia, latencia y errores."""
+    base = _cargar_evaluacion("evaluacion_baseline.json")
+    post = _cargar_evaluacion("evaluacion_post.json")
+    if not base and not post:
+        st.caption(
+            "Sin resultados de evaluación. Ejecuta "
+            "`python scripts/evaluar_bateria.py` para generarlos."
+        )
+        return
+
+    st.markdown(
+        '<div style="font-size:0.75rem;font-weight:600;color:#9ca3af;'
+        'letter-spacing:0.05em;margin-top:1.4rem;">'
+        "Evaluación de calidad — batería de 20 preguntas</div>",
+        unsafe_allow_html=True,
+    )
+
+    actual = post or base
+    res = actual["resumen"]
+
+    c1, c2, c3, c4, c5 = st.columns(5, gap="small")
+    c1.metric("Precisión", f"{res['precision_pct']:.1f}%")
+    c2.metric("Consistencia", f"{res['consistencia_ruta_tools_pct']:.0f}%")
+    c3.metric("Latencia p50", _fmt_ms(res["latencia_p50_ms"]))
+    c4.metric("Latencia p95", _fmt_ms(res["latencia_p95_ms"]))
+    c5.metric("Tasa de error", f"{res['tasa_error_pct']:.1f}%")
+
+    if base and post:
+        b, p = base["resumen"], post["resumen"]
+
+        def _delta(antes, despues, sufijo="", decimales=1):
+            diff = despues - antes
+            signo = "+" if diff > 0 else ""
+            return f"{signo}{diff:.{decimales}f}{sufijo}"
+
+        comparacion = [
+            {
+                "Métrica": "Precisión",
+                "Línea base": f"{b['precision_pct']:.1f}%",
+                "Post-corrección": f"{p['precision_pct']:.1f}%",
+                "Cambio": _delta(b["precision_pct"], p["precision_pct"], " pp"),
+            },
+            {
+                "Métrica": "Consistencia ruta/tools",
+                "Línea base": f"{b['consistencia_ruta_tools_pct']:.0f}%",
+                "Post-corrección": f"{p['consistencia_ruta_tools_pct']:.0f}%",
+                "Cambio": _delta(b["consistencia_ruta_tools_pct"],
+                                 p["consistencia_ruta_tools_pct"], " pp", 0),
+            },
+            {
+                "Métrica": "Latencia p50",
+                "Línea base": _fmt_ms(b["latencia_p50_ms"]),
+                "Post-corrección": _fmt_ms(p["latencia_p50_ms"]),
+                "Cambio": f"{p['latencia_p50_ms'] - b['latencia_p50_ms']:+d} ms",
+            },
+            {
+                "Métrica": "Latencia p95",
+                "Línea base": _fmt_ms(b["latencia_p95_ms"]),
+                "Post-corrección": _fmt_ms(p["latencia_p95_ms"]),
+                "Cambio": f"{p['latencia_p95_ms'] - b['latencia_p95_ms']:+d} ms",
+            },
+            {
+                "Métrica": "Tasa de error",
+                "Línea base": f"{b['tasa_error_pct']:.1f}%",
+                "Post-corrección": f"{p['tasa_error_pct']:.1f}%",
+                "Cambio": _delta(b["tasa_error_pct"], p["tasa_error_pct"], " pp"),
+            },
+            {
+                "Métrica": "Preguntas que pasan",
+                "Línea base": f"{b['preguntas_pasa']}/{b['preguntas']}",
+                "Post-corrección": f"{p['preguntas_pasa']}/{p['preguntas']}",
+                "Cambio": f"{p['preguntas_pasa'] - b['preguntas_pasa']:+d}",
+            },
+        ]
+        st.dataframe(comparacion, hide_index=True, width="stretch")
+
+        fallaban = {r["n"] for r in base["resultados"] if not r["pasa"]}
+        corregidas = [
+            r for r in post["resultados"] if r["n"] in fallaban and r["pasa"]
+        ]
+        if corregidas:
+            st.caption(
+                "Hallazgos de la línea base corregidos: "
+                + ", ".join(f"#{r['n']}" for r in corregidas)
+                + "."
+            )
+
+    # Detalle por pregunta de la corrida más reciente
+    filas = []
+    for r in actual["resultados"]:
+        filas.append({
+            "#": r["n"],
+            "Pregunta": r["pregunta"],
+            "Resultado": "Pasa" if r["pasa"] else "Falla",
+            "Criterios": f"{r['criterios_ok']}/{r['criterios_total']}",
+            "Latencia p50": _fmt_ms(
+                sorted(x["latencia_total_ms"] for x in r["repeticiones"])[
+                    len(r["repeticiones"]) // 2
+                ]
+            ),
+            "Consistencia": (
+                "Sí" if r["consistencia_ruta"] and r["consistencia_tools"] else "No"
+            ),
+            "Observación": ", ".join(r["fallos"]) if r["fallos"] else "—",
+        })
+    st.dataframe(filas, hide_index=True, width="stretch")
+
+    with st.expander("Metodología de la evaluación"):
+        st.markdown(
+            "20 preguntas agrupadas en orquestador, investigador, director "
+            "comercial, redactor y casos edge/seguridad. Cada pregunta se "
+            "ejecuta con LLM real y reps independientes. La **precisión** es "
+            "el porcentaje de criterios cumplidos (ruta, herramientas, "
+            "contenido y seguridad). La **consistencia** compara ruta, "
+            "herramientas y similitud de respuesta entre repeticiones. "
+            "La **latencia** es el tiempo total del turno. Los detalles están "
+            "en `docs/evaluacion_post.json`."
+        )
 
 
 def render_metricas_agentes(agente: CAVAAgent):
@@ -206,3 +344,5 @@ def render_metricas_agentes(agente: CAVAAgent):
         "reinicios del servidor. Las métricas de este periodo excluyen pruebas "
         "salvo que actives «Incluir pruebas»."
     )
+
+    _render_evaluacion_calidad()

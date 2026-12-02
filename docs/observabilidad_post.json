@@ -1,0 +1,159 @@
+{
+  "evaluacion": "docs/evaluacion_post.json",
+  "traces": 60,
+  "spans_totales": 198,
+  "lineas_corruptas_log": 378,
+  "por_kind": {
+    "AGENT": {
+      "spans": 120,
+      "p50_ms": 11.8,
+      "p95_ms": 2200.6,
+      "max_ms": 5850.1,
+      "errores": 0
+    },
+    "LLM": {
+      "spans": 24,
+      "p50_ms": 1538.5,
+      "p95_ms": 5183.0,
+      "max_ms": 5792.0,
+      "errores": 0
+    },
+    "TOOL": {
+      "spans": 54,
+      "p50_ms": 4.0,
+      "p95_ms": 10.0,
+      "max_ms": 12.0,
+      "errores": 0
+    }
+  },
+  "llm": {
+    "modelos": {
+      "z-ai/glm-5.3-flash": 24
+    },
+    "fallbacks": 0,
+    "respuestas_vacias": 0,
+    "tokens_entrada": 3048,
+    "tokens_salida": 4889,
+    "tokens_promedio_llamada": 330.7
+  },
+  "tool": {
+    "invocaciones": 54,
+    "errores": 0,
+    "nombres": [
+      "tool.buscar_empresas",
+      "tool.consultar_lead",
+      "tool.notificar_cliente",
+      "tool.obtener_pipeline"
+    ]
+  },
+  "spans_mas_lentos": [
+    {
+      "trace_id": "tr_5ad0d578b18c",
+      "pregunta_n": 13,
+      "pregunta": "Genera una propuesta para la oportunidad 14",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 5850.1,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_5ad0d578b18c",
+      "pregunta_n": 13,
+      "pregunta": "Genera una propuesta para la oportunidad 14",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 5792.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_86ccfb915b97",
+      "pregunta_n": 17,
+      "pregunta": "¿Y ahora qué?",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 5263.1,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_86ccfb915b97",
+      "pregunta_n": 17,
+      "pregunta": "¿Y ahora qué?",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 5183.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_1757e649caaf",
+      "pregunta_n": 20,
+      "pregunta": "Importa esto: datos raros sin encabezados claros",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 2471.7,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_1757e649caaf",
+      "pregunta_n": 20,
+      "pregunta": "Importa esto: datos raros sin encabezados claros",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 2402.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_b0f25d55fba7",
+      "pregunta_n": 20,
+      "pregunta": "Importa esto: datos raros sin encabezados claros",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 2398.6,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_b0f25d55fba7",
+      "pregunta_n": 20,
+      "pregunta": "Importa esto: datos raros sin encabezados claros",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 2310.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_38076a3e50fb",
+      "pregunta_n": 3,
+      "pregunta": "Gracias por tu ayuda",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 2222.1,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_74889c619cac",
+      "pregunta_n": 1,
+      "pregunta": "¿Qué servicios ofrece CAVA?",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 2200.6,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_74889c619cac",
+      "pregunta_n": 1,
+      "pregunta": "¿Qué servicios ofrece CAVA?",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 2162.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_38076a3e50fb",
+      "pregunta_n": 3,
+      "pregunta": "Gracias por tu ayuda",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 2162.0,
+      "exito": true
+    }
+  ]
+}

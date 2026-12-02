@@ -4,6 +4,12 @@ Fecha: 2026-12-02
 Ejecución: `test_e2e_temp.py` con LLM real (`CAVA_TEST_MODE=false`, OpenRouter `z-ai/glm-5.3-flash`).
 Resultados crudos: `resultados_e2e.json`.
 
+> **Nota:** las respuestas de este documento corresponden a la corrida E2E previa
+> al ciclo de corrección. Los defectos detectados aquí (#9, #11, #12, #14, #15) se
+> corrigieron y se volvieron a medir con la misma batería. El informe actualizado,
+> con antes/después y evidencia de observabilidad, está en
+> [`evaluacion_calidad.md`](evaluacion_calidad.md).
+
 ## Resumen
 
 | Métrica | Valor |
@@ -311,3 +317,20 @@ Claro, puedo importar esos leads. Pégame los datos o adjunta el archivo y, aunq
 $env:CAVA_TEST_MODE = "false"
 python test_e2e_temp.py
 ```
+
+## Ciclo de corrección posterior (EP3)
+
+Tras esta primera corrida se ejecutó el ciclo **medir → analizar → corregir →
+volver a medir** con un instrumento con verdad de referencia
+(`scripts/evaluar_bateria.py`). Resultado: de **15/20** preguntas y **93.5 %** de
+precisión a **20/20** y **100 %**, con p95 de 3.103 ms a 2.479 ms y 0 errores.
+
+Correcciones que cambiaron estas respuestas:
+
+- **#9/#11/#12** ahora separan oportunidades activas de cerradas y reportan
+  8 activas, $168.4M, desglose por etapa y ranking por valor.
+- **#14** entrega un email completo armado con los datos del CRM (Bruma,
+  oportunidad #14, $25.0M), sin pedir contexto antes de redactar.
+- **#15** entrega la plantilla completa de forma determinista, sin truncarse.
+
+Detalle completo: [`evaluacion_calidad.md`](evaluacion_calidad.md).

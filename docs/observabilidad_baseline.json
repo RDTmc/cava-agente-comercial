@@ -1,0 +1,159 @@
+{
+  "evaluacion": "docs/evaluacion_baseline.json",
+  "traces": 40,
+  "spans_totales": 134,
+  "lineas_corruptas_log": 378,
+  "por_kind": {
+    "AGENT": {
+      "spans": 80,
+      "p50_ms": 25.5,
+      "p95_ms": 2934.2,
+      "max_ms": 3588.7,
+      "errores": 4
+    },
+    "LLM": {
+      "spans": 20,
+      "p50_ms": 1712.0,
+      "p95_ms": 3476.0,
+      "max_ms": 3476.0,
+      "errores": 0
+    },
+    "TOOL": {
+      "spans": 34,
+      "p50_ms": 5.5,
+      "p95_ms": 14.0,
+      "max_ms": 20.0,
+      "errores": 0
+    }
+  },
+  "llm": {
+    "modelos": {
+      "z-ai/glm-5.3-flash": 20
+    },
+    "fallbacks": 0,
+    "respuestas_vacias": 0,
+    "tokens_entrada": 2550,
+    "tokens_salida": 4618,
+    "tokens_promedio_llamada": 358.4
+  },
+  "tool": {
+    "invocaciones": 34,
+    "errores": 0,
+    "nombres": [
+      "tool.buscar_empresas",
+      "tool.consultar_lead",
+      "tool.notificar_cliente",
+      "tool.obtener_pipeline"
+    ]
+  },
+  "spans_mas_lentos": [
+    {
+      "trace_id": "tr_ff5e27322e5e",
+      "pregunta_n": 3,
+      "pregunta": "Gracias por tu ayuda",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 3588.7,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_ff5e27322e5e",
+      "pregunta_n": 3,
+      "pregunta": "Gracias por tu ayuda",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 3476.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_9326aaa067df",
+      "pregunta_n": 14,
+      "pregunta": "Redacta un email de seguimiento para Bruma Alimentos",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 3096.6,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_e6920c6764ec",
+      "pregunta_n": 15,
+      "pregunta": "Crea una plantilla de propuesta comercial",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 2948.9,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_7a433b68bb56",
+      "pregunta_n": 1,
+      "pregunta": "¿Qué servicios ofrece CAVA?",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 2934.2,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_7a433b68bb56",
+      "pregunta_n": 1,
+      "pregunta": "¿Qué servicios ofrece CAVA?",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 2871.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_9326aaa067df",
+      "pregunta_n": 14,
+      "pregunta": "Redacta un email de seguimiento para Bruma Alimentos",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 2836.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_52b4cbb8374d",
+      "pregunta_n": 20,
+      "pregunta": "Importa esto: datos raros sin encabezados claros",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 2713.1,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_e6920c6764ec",
+      "pregunta_n": 15,
+      "pregunta": "Crea una plantilla de propuesta comercial",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 2678.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_52b4cbb8374d",
+      "pregunta_n": 20,
+      "pregunta": "Importa esto: datos raros sin encabezados claros",
+      "kind": "LLM",
+      "nombre": "llm.orquestador",
+      "duracion_ms": 2606.0,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_d8d53f6453b8",
+      "pregunta_n": 13,
+      "pregunta": "Genera una propuesta para la oportunidad 14",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 2532.6,
+      "exito": true
+    },
+    {
+      "trace_id": "tr_3c9361bd77e2",
+      "pregunta_n": 2,
+      "pregunta": "Hola, ¿quién eres y en qué puedes ayudarme?",
+      "kind": "AGENT",
+      "nombre": "agent.planificar",
+      "duracion_ms": 2526.4,
+      "exito": true
+    }
+  ]
+}

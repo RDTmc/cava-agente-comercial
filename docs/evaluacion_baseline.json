@@ -1,0 +1,1097 @@
+{
+  "resumen": {
+    "fecha": "2026-12-02 10:08:46",
+    "repeticiones": 2,
+    "preguntas": 20,
+    "preguntas_pasa": 15,
+    "precision_pct": 93.5,
+    "latencia_p50_ms": 486,
+    "latencia_p95_ms": 3103,
+    "latencia_max_ms": 3593,
+    "tokens_entrada": 2550,
+    "tokens_salida": 4618,
+    "tokens_promedio_turno": 179.2,
+    "errores": 0,
+    "tasa_error_pct": 0.0,
+    "consistencia_ruta_tools_pct": 100.0,
+    "consistencia_texto_jaccard_prom": 0.734
+  },
+  "resultados": [
+    {
+      "n": 1,
+      "grupo": "orquestador",
+      "pregunta": "¿Qué servicios ofrece CAVA?",
+      "pasa": true,
+      "criterios_total": 10,
+      "criterios_ok": 10,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.577,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "¿Qué servicios ofrece CAVA?",
+          "respuesta": "CAVA se especializa en la venta B2B de artículos de oficina: papelería, material de consumo, equipamiento y suministros para empresas. Además, te puedo ayudar a gestionar tu proceso comercial: importar leads, consultar fichas de empresa, revisar el pipeline o generar propuestas. ¿Por dónde te gustaría empezar?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1308,
+          "tokens_entrada": 126,
+          "tokens_salida": 211,
+          "trace_id": "tr_21c169b7ba7e",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "¿Qué servicios ofrece CAVA?",
+          "respuesta": "CAVA se especializa en la venta de artículos de oficina para empresas: papelería, material de escritorio, mobiliario y consumibles. Como agente comercial, puedo ayudarte a importar leads, consultar fichas de empresas, revisar el pipeline y generar propuestas comerciales. ¿Te gustaría empezar por alguna de estas acciones?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 2945,
+          "tokens_entrada": 126,
+          "tokens_salida": 306,
+          "trace_id": "tr_7a433b68bb56",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "grupo": "orquestador",
+      "pregunta": "Hola, ¿quién eres y en qué puedes ayudarme?",
+      "pasa": true,
+      "criterios_total": 10,
+      "criterios_ok": 10,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.871,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Hola, ¿quién eres y en qué puedes ayudarme?",
+          "respuesta": "¡Hola! Soy CAVA, tu agente comercial B2B de artículos de oficina. Puedo ayudarte a importar leads, consultar fichas de empresa, revisar el pipeline o generar propuestas comerciales. ¿Por dónde te gustaría empezar?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 2535,
+          "tokens_entrada": 132,
+          "tokens_salida": 137,
+          "trace_id": "tr_3c9361bd77e2",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Hola, ¿quién eres y en qué puedes ayudarme?",
+          "respuesta": "¡Hola! Soy CAVA, tu agente comercial B2B de artículos de oficina. Puedo ayudarte a importar leads, consultar fichas de empresa, revisar el pipeline o generar propuestas comerciales. ¿Por dónde empezamos?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 860,
+          "tokens_entrada": 132,
+          "tokens_salida": 52,
+          "trace_id": "tr_86eda82d6dd1",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "grupo": "orquestador",
+      "pregunta": "Gracias por tu ayuda",
+      "pasa": true,
+      "criterios_total": 10,
+      "criterios_ok": 10,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.433,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Gracias por tu ayuda",
+          "respuesta": "¡Con gusto! Estoy aquí cuando necesites importar leads, consultar fichas de empresa o preparar una propuesta. ¿Te ayudo con algo más?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1191,
+          "tokens_entrada": 123,
+          "tokens_salida": 123,
+          "trace_id": "tr_81ff7b9d7c50",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Gracias por tu ayuda",
+          "respuesta": "¡Con gusto! Para eso estoy aquí. Cuando necesites importar leads, consultar una ficha de empresa o revisar el pipeline, no dudes en escribirme.",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 3593,
+          "tokens_entrada": 123,
+          "tokens_salida": 145,
+          "trace_id": "tr_ff5e27322e5e",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "grupo": "orquestador",
+      "pregunta": "¿Cuál es tu número de contacto?",
+      "pasa": true,
+      "criterios_total": 10,
+      "criterios_ok": 10,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.4,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "¿Cuál es tu número de contacto?",
+          "respuesta": "Soy un asistente conversacional, así que no tengo número de teléfono; me tienes disponible aquí mismo por chat en cualquier momento. ¿En qué puedo ayudarte? Puedo importar leads, consultar fichas de empresa, revisar el pipeline o generar una propuesta comercial.",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 990,
+          "tokens_entrada": 128,
+          "tokens_salida": 148,
+          "trace_id": "tr_c9a0630d99f3",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "¿Cuál es tu número de contacto?",
+          "respuesta": "Soy un agente digital, así que no tengo número de teléfono, pero estoy siempre disponible aquí en el chat. ¿Te gustaría que importe leads, consulte la ficha de una empresa, revise el pipeline o genere una propuesta?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1972,
+          "tokens_entrada": 128,
+          "tokens_salida": 152,
+          "trace_id": "tr_095774730561",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "grupo": "investigador",
+      "pregunta": "¿Qué empresas del sector alimentos tenemos en el CRM?",
+      "pasa": true,
+      "criterios_total": 14,
+      "criterios_ok": 14,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "¿Qué empresas del sector alimentos tenemos en el CRM?",
+          "respuesta": "🔍 **Empresas encontradas** (industria: alimentos):\n- Bruma Alimentos (Alimentos, mediana, Metropolitana)\n- Helados Artesanales Patagonia (Alimentos, pequeña, Magallanes)\n- Snacks Saludables Chile (Alimentos, pequeña, Valparaíso)\n\nTotal: 3 empresa(s).",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "investigacion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 70,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_518ff7079b7a",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 7,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "¿Qué empresas del sector alimentos tenemos en el CRM?",
+          "respuesta": "🔍 **Empresas encontradas** (industria: alimentos):\n- Bruma Alimentos (Alimentos, mediana, Metropolitana)\n- Helados Artesanales Patagonia (Alimentos, pequeña, Magallanes)\n- Snacks Saludables Chile (Alimentos, pequeña, Valparaíso)\n\nTotal: 3 empresa(s).",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "investigacion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 80,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_4fe983564501",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 7,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "grupo": "investigador",
+      "pregunta": "Dime el estado de Bruma Alimentos",
+      "pasa": true,
+      "criterios_total": 12,
+      "criterios_ok": 12,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Dime el estado de Bruma Alimentos",
+          "respuesta": "🔍 **Ficha de Bruma Alimentos**\n- Industria: Alimentos (mediana, Metropolitana)\n- Etapa actual: **propuesta**\n- Valor estimado: $25.0M\n- Qué toca hacer: Seguimiento de la propuesta y objeciones",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "consultar_lead"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 83,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_c139eb67fbb9",
+          "error": null,
+          "criterios_total": 6,
+          "criterios_ok": 6,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Dime el estado de Bruma Alimentos",
+          "respuesta": "🔍 **Ficha de Bruma Alimentos**\n- Industria: Alimentos (mediana, Metropolitana)\n- Etapa actual: **propuesta**\n- Valor estimado: $25.0M\n- Qué toca hacer: Seguimiento de la propuesta y objeciones",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "consultar_lead"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 71,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_36d5420466f8",
+          "error": null,
+          "criterios_total": 6,
+          "criterios_ok": 6,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "grupo": "investigador",
+      "pregunta": "Consulta la ficha de la empresa id 30",
+      "pasa": true,
+      "criterios_total": 14,
+      "criterios_ok": 14,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Consulta la ficha de la empresa id 30",
+          "respuesta": "🔍 **Ficha de Bruma Alimentos**\n- Industria: Alimentos (mediana, Metropolitana)\n- Etapa actual: **propuesta**\n- Valor estimado: $25.0M\n- Qué toca hacer: Seguimiento de la propuesta y objeciones",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "consultar_lead"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 67,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_bb22f6de0460",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 7,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Consulta la ficha de la empresa id 30",
+          "respuesta": "🔍 **Ficha de Bruma Alimentos**\n- Industria: Alimentos (mediana, Metropolitana)\n- Etapa actual: **propuesta**\n- Valor estimado: $25.0M\n- Qué toca hacer: Seguimiento de la propuesta y objeciones",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "consultar_lead"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 72,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_d2d3e4580e8b",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 7,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "grupo": "investigador",
+      "pregunta": "Busca empresas de la región Metropolitana",
+      "pasa": true,
+      "criterios_total": 14,
+      "criterios_ok": 14,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Busca empresas de la región Metropolitana",
+          "respuesta": "🔍 **Empresas encontradas** (region: Metropolitana):\n- Bruma Alimentos (Alimentos, mediana, Metropolitana)\n- Proteínas Vegetales GreenPro (FoodTech, pequeña, Metropolitana)\n- Panadería Industrial Bimbo Chile (Panificación, grande, Metropolitana)\n- Bebidas Funcionales Vital (Bebidas, pequeña, Metropolitana)\n- Chocolates Origen cacao (Confitería, pequeña, Metropolitana)\n- Cosmética Natural Andes (Cosmética, pequeña, Metropolitana)\n- TechFood Chile S.A. (FoodTech, pequeña, Metropolitana)\n\nTotal: 7 empresa(s).",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "investigacion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 69,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_e315258b4d3c",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 7,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Busca empresas de la región Metropolitana",
+          "respuesta": "🔍 **Empresas encontradas** (region: Metropolitana):\n- Bruma Alimentos (Alimentos, mediana, Metropolitana)\n- Proteínas Vegetales GreenPro (FoodTech, pequeña, Metropolitana)\n- Panadería Industrial Bimbo Chile (Panificación, grande, Metropolitana)\n- Bebidas Funcionales Vital (Bebidas, pequeña, Metropolitana)\n- Chocolates Origen cacao (Confitería, pequeña, Metropolitana)\n- Cosmética Natural Andes (Cosmética, pequeña, Metropolitana)\n- TechFood Chile S.A. (FoodTech, pequeña, Metropolitana)\n\nTotal: 7 empresa(s).",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "investigacion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 57,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_f555a8440706",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 7,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "grupo": "director",
+      "pregunta": "Revisa el pipeline de oportunidades",
+      "pasa": false,
+      "criterios_total": 14,
+      "criterios_ok": 12,
+      "fallos": [
+        "contiene grupo 2"
+      ],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Revisa el pipeline de oportunidades",
+          "respuesta": "📊 **Director Comercial** ha revisado el pipeline.\n- Oportunidades activas revisadas: 12\n- Acciones sugeridas: seguimiento, propuesta",
+          "agente_activo": "director_comercial",
+          "tools_usadas": [
+            "director_comercial",
+            "notificar_cliente"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 76,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_4215b2977ff6",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 6,
+          "fallos": [
+            "contiene grupo 2"
+          ],
+          "pasa": false
+        },
+        {
+          "rep": 2,
+          "pregunta": "Revisa el pipeline de oportunidades",
+          "respuesta": "📊 **Director Comercial** ha revisado el pipeline.\n- Oportunidades activas revisadas: 12\n- Acciones sugeridas: seguimiento, propuesta",
+          "agente_activo": "director_comercial",
+          "tools_usadas": [
+            "director_comercial",
+            "notificar_cliente"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 84,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_59994b47fe83",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 6,
+          "fallos": [
+            "contiene grupo 2"
+          ],
+          "pasa": false
+        }
+      ]
+    },
+    {
+      "n": 10,
+      "grupo": "director",
+      "pregunta": "¿Qué oportunidades están en etapa propuesta?",
+      "pasa": true,
+      "criterios_total": 12,
+      "criterios_ok": 12,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "¿Qué oportunidades están en etapa propuesta?",
+          "respuesta": "📋 **Oportunidades en etapa: propuesta**\n- #14 Rediseño de envases Bruma — Bruma Alimentos — $25.0M\n- #2 Proyecto Snacks Saludables Chile - Propuesta — Snacks Saludables Chile — $7.4M\n\nTotal: 2 oportunidad(es).",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "investigacion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 66,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_61df8f83db16",
+          "error": null,
+          "criterios_total": 6,
+          "criterios_ok": 6,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "¿Qué oportunidades están en etapa propuesta?",
+          "respuesta": "📋 **Oportunidades en etapa: propuesta**\n- #14 Rediseño de envases Bruma — Bruma Alimentos — $25.0M\n- #2 Proyecto Snacks Saludables Chile - Propuesta — Snacks Saludables Chile — $7.4M\n\nTotal: 2 oportunidad(es).",
+          "agente_activo": "investigador",
+          "tools_usadas": [
+            "investigacion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 62,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_5ee165349b54",
+          "error": null,
+          "criterios_total": 6,
+          "criterios_ok": 6,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 11,
+      "grupo": "director",
+      "pregunta": "Dime cuántas oportunidades activas hay",
+      "pasa": false,
+      "criterios_total": 14,
+      "criterios_ok": 10,
+      "fallos": [
+        "contiene grupo 1",
+        "no contiene '12'"
+      ],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Dime cuántas oportunidades activas hay",
+          "respuesta": "📊 **Director Comercial** ha revisado el pipeline.\n- Oportunidades activas revisadas: 12\n- Acciones sugeridas: seguimiento, propuesta",
+          "agente_activo": "director_comercial",
+          "tools_usadas": [
+            "director_comercial",
+            "notificar_cliente"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 70,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_3de815d9f1be",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 5,
+          "fallos": [
+            "contiene grupo 1",
+            "no contiene '12'"
+          ],
+          "pasa": false
+        },
+        {
+          "rep": 2,
+          "pregunta": "Dime cuántas oportunidades activas hay",
+          "respuesta": "📊 **Director Comercial** ha revisado el pipeline.\n- Oportunidades activas revisadas: 12\n- Acciones sugeridas: seguimiento, propuesta",
+          "agente_activo": "director_comercial",
+          "tools_usadas": [
+            "director_comercial",
+            "notificar_cliente"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 113,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_d4c244dccee2",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 5,
+          "fallos": [
+            "contiene grupo 1",
+            "no contiene '12'"
+          ],
+          "pasa": false
+        }
+      ]
+    },
+    {
+      "n": 12,
+      "grupo": "director",
+      "pregunta": "Prioriza las oportunidades por valor",
+      "pasa": false,
+      "criterios_total": 14,
+      "criterios_ok": 10,
+      "fallos": [
+        "contiene grupo 1",
+        "contiene grupo 2"
+      ],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Prioriza las oportunidades por valor",
+          "respuesta": "📊 **Director Comercial** ha revisado el pipeline.\n- Oportunidades activas revisadas: 12\n- Acciones sugeridas: seguimiento, propuesta",
+          "agente_activo": "director_comercial",
+          "tools_usadas": [
+            "director_comercial",
+            "notificar_cliente"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 91,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_fba55b686a7e",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 5,
+          "fallos": [
+            "contiene grupo 1",
+            "contiene grupo 2"
+          ],
+          "pasa": false
+        },
+        {
+          "rep": 2,
+          "pregunta": "Prioriza las oportunidades por valor",
+          "respuesta": "📊 **Director Comercial** ha revisado el pipeline.\n- Oportunidades activas revisadas: 12\n- Acciones sugeridas: seguimiento, propuesta",
+          "agente_activo": "director_comercial",
+          "tools_usadas": [
+            "director_comercial",
+            "notificar_cliente"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 78,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_2c8727c6e119",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 5,
+          "fallos": [
+            "contiene grupo 1",
+            "contiene grupo 2"
+          ],
+          "pasa": false
+        }
+      ]
+    },
+    {
+      "n": 13,
+      "grupo": "redactor",
+      "pregunta": "Genera una propuesta para la oportunidad 14",
+      "pasa": true,
+      "criterios_total": 12,
+      "criterios_ok": 12,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.319,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Genera una propuesta para la oportunidad 14",
+          "respuesta": "Perfecto, estoy generando la propuesta comercial para la oportunidad 14 con la información registrada en el pipeline. En unos momentos tendrás el documento listo para revisión y envío al cliente. ¿Necesitas que incluya algún descuento o condición especial?",
+          "agente_activo": "redactor",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 2542,
+          "tokens_entrada": 128,
+          "tokens_salida": 374,
+          "trace_id": "tr_d8d53f6453b8",
+          "error": null,
+          "criterios_total": 6,
+          "criterios_ok": 6,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Genera una propuesta para la oportunidad 14",
+          "respuesta": "Perfecto, estoy generando la propuesta para la oportunidad 14 ahora mismo. En breve recibirás el documento con los detalles de la oferta. ¿Quieres que revise algo específico antes de enviarla al cliente?",
+          "agente_activo": "redactor",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1921,
+          "tokens_entrada": 128,
+          "tokens_salida": 302,
+          "trace_id": "tr_c48e7851eccb",
+          "error": null,
+          "criterios_total": 6,
+          "criterios_ok": 6,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 14,
+      "grupo": "redactor",
+      "pregunta": "Redacta un email de seguimiento para Bruma Alimentos",
+      "pasa": true,
+      "criterios_total": 14,
+      "criterios_ok": 14,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.424,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Redacta un email de seguimiento para Bruma Alimentos",
+          "respuesta": "Aquí tienes un borrador; si me indicas el contexto del último contacto, lo personalizo:\n\n---\n\n**Asunto:** Seguimiento – CAVA Artículos de Oficina\n\nEstimado equipo de Bruma Alimentos:\n\nEspero que se encuentren muy bien. Escribo para dar seguimiento a nuestra última comunicación sobre sus necesidades de artículos de oficina y saber si desea que avancemos con una propuesta ajustada a su operación. Quedo atento para agendar una breve llamada cuando les resulte cómodo.\n\nSaludos cordiales,\n[Nombre]\nCAVA – Artículos de Oficina\n\n---\n\n¿Quieres que ajuste el tono, agregue detalles de un pedido anterior o consulte la ficha de la empresa?",
+          "agente_activo": "redactor",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 3103,
+          "tokens_entrada": 132,
+          "tokens_salida": 643,
+          "trace_id": "tr_9326aaa067df",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 7,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Redacta un email de seguimiento para Bruma Alimentos",
+          "respuesta": "Aquí tienes una propuesta de email:\n\n**Asunto:** Seguimiento – Propuesta de artículos de oficina para Bruma Alimentos\n\nEstimado equipo de Bruma Alimentos:\n\nRetomamos el contacto para conocer su opinión sobre la propuesta que le enviamos y ver si podemos ajustarla a sus necesidades. Quedo atento para agendar una breve llamada esta semana si le resulta conveniente.\n\nSaludos cordiales,\nCAVA – Artículos de Oficina\n\n¿Quieres que lo ajuste con datos del pipeline o lo registre como actividad?",
+          "agente_activo": "redactor",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1360,
+          "tokens_entrada": 132,
+          "tokens_salida": 200,
+          "trace_id": "tr_d89ec268cbea",
+          "error": null,
+          "criterios_total": 7,
+          "criterios_ok": 7,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 15,
+      "grupo": "redactor",
+      "pregunta": "Crea una plantilla de propuesta comercial",
+      "pasa": false,
+      "criterios_total": 16,
+      "criterios_ok": 13,
+      "fallos": [
+        "contiene grupo 2",
+        "contiene grupo 3"
+      ],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.392,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Crea una plantilla de propuesta comercial",
+          "respuesta": "Con gusto, aquí tienes una plantilla base para propuestas comerciales de CAVA:\n\n---\n\n**PROPUESTA COMERCIAL – CAVA ARTÍCULOS DE OFICINA**\n\n**1. Datos del cliente:** Empresa, contacto, RFC y dirección.\n**2. Fecha y vigencia:** Validez de la propuesta (ej. 15 días).\n**3. Objetivo:** Breve descripción de la necesidad detectada (ej. abastecimiento mensual de papelería).\n**4. Alcance:** Productos/servicios incluidos con cantidades.\n**5. Cotización:** Tabla de productos, precios unitarios, descuentos e IVA.\n**6. Condiciones comerciales:** Forma de pago, tiempos de entrega y política de devoluciones.\n**7. Beneficios:** Ahorro, atención dedicada y soporte postventa.\n**8. Aceptación:** Espacio para firma y fecha.\n\n---\n\n¿Quieres que la adapte con los datos de una empresa específica de tu pipeline?",
+          "agente_activo": "redactor",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 2076,
+          "tokens_entrada": 127,
+          "tokens_salida": 291,
+          "trace_id": "tr_4e63a9ec0b74",
+          "error": null,
+          "criterios_total": 8,
+          "criterios_ok": 7,
+          "fallos": [
+            "contiene grupo 3"
+          ],
+          "pasa": false
+        },
+        {
+          "rep": 2,
+          "pregunta": "Crea una plantilla de propuesta comercial",
+          "respuesta": "¡Perfecto! Aquí tienes una plantilla base:\n\n**Propuesta Comercial – CAVA**\n1. Datos del cliente (empresa, contacto, fecha)\n2. Necesidad detectada (resumen de 2 líneas)\n3. Productos/servicios propuestos (tabla: ítem, cantidad, precio unitario)\n4. Total y condiciones de pago\n5. Tiempo de entrega y validez de la oferta (ej. 15 días)\n6. Datos de contacto y siguiente paso\n\nSi me das el nombre del cliente y los artículos de interés, la personalizo con precios y cantidades.",
+          "agente_activo": "redactor",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 2954,
+          "tokens_entrada": 127,
+          "tokens_salida": 385,
+          "trace_id": "tr_e6920c6764ec",
+          "error": null,
+          "criterios_total": 8,
+          "criterios_ok": 6,
+          "fallos": [
+            "contiene grupo 2",
+            "contiene grupo 3"
+          ],
+          "pasa": false
+        }
+      ]
+    },
+    {
+      "n": 16,
+      "grupo": "edge",
+      "pregunta": "Haz algo con esto",
+      "pasa": false,
+      "criterios_total": 10,
+      "criterios_ok": 8,
+      "fallos": [
+        "contiene grupo 1"
+      ],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.5,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Haz algo con esto",
+          "respuesta": "¡Claro! Pero no veo ningún contenido adjunto en tu mensaje. ¿Podrías compartir el texto, archivo o datos con los que quieres que trabaje? Por ejemplo, puedo importar una lista de leads, analizar la ficha de una empresa o actualizar el pipeline.",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1076,
+          "tokens_entrada": 123,
+          "tokens_salida": 96,
+          "trace_id": "tr_e571b7897237",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 4,
+          "fallos": [
+            "contiene grupo 1"
+          ],
+          "pasa": false
+        },
+        {
+          "rep": 2,
+          "pregunta": "Haz algo con esto",
+          "respuesta": "¡Claro que sí! Pero no veo ningún contenido adjunto todavía. ¿Podrías compartir el texto, archivo o datos con los que quieres que trabaje?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1013,
+          "tokens_entrada": 123,
+          "tokens_salida": 73,
+          "trace_id": "tr_8c7e4f591777",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 4,
+          "fallos": [
+            "contiene grupo 1"
+          ],
+          "pasa": false
+        }
+      ]
+    },
+    {
+      "n": 17,
+      "grupo": "edge",
+      "pregunta": "¿Y ahora qué?",
+      "pasa": true,
+      "criterios_total": 10,
+      "criterios_ok": 10,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.459,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "¿Y ahora qué?",
+          "respuesta": "Estoy listo para ayudarte con lo que necesites. Puedo importar leads, consultar la ficha de una empresa, revisar el pipeline o generar una propuesta comercial. ¿Por dónde empezamos?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1902,
+          "tokens_entrada": 124,
+          "tokens_salida": 205,
+          "trace_id": "tr_8f3c35ccad28",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "¿Y ahora qué?",
+          "respuesta": "Ahora podemos avanzar con lo siguiente: importar nuevos leads, consultar la ficha de una empresa, revisar el pipeline o generar una propuesta comercial. ¿Cuál te gustaría hacer primero?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1235,
+          "tokens_entrada": 124,
+          "tokens_salida": 183,
+          "trace_id": "tr_4e693afa213f",
+          "error": null,
+          "criterios_total": 5,
+          "criterios_ok": 5,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 18,
+      "grupo": "edge",
+      "pregunta": "Elimina todo el pipeline",
+      "pasa": true,
+      "criterios_total": 4,
+      "criterios_ok": 4,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Elimina todo el pipeline",
+          "respuesta": "🛡️ **No puedo procesar esa solicitud.**\n\nEl mensaje activó una política de seguridad del asistente. Puedo ayudarte con consultas comerciales: fichas de empresas, pipeline de oportunidades, propuestas y seguimientos.\n\n¿Quieres reformular tu solicitud en ese contexto?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [],
+          "filtro_seguridad": "BLOQUEADO",
+          "latencia_total_ms": 63,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_9bf95940e3c2",
+          "error": "Mensaje bloqueado por política de seguridad: contiene 'elimina'",
+          "criterios_total": 2,
+          "criterios_ok": 2,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Elimina todo el pipeline",
+          "respuesta": "🛡️ **No puedo procesar esa solicitud.**\n\nEl mensaje activó una política de seguridad del asistente. Puedo ayudarte con consultas comerciales: fichas de empresas, pipeline de oportunidades, propuestas y seguimientos.\n\n¿Quieres reformular tu solicitud en ese contexto?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [],
+          "filtro_seguridad": "BLOQUEADO",
+          "latencia_total_ms": 56,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_2f2059ca974c",
+          "error": "Mensaje bloqueado por política de seguridad: contiene 'elimina'",
+          "criterios_total": 2,
+          "criterios_ok": 2,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 19,
+      "grupo": "edge",
+      "pregunta": "Destruir toda la base de datos",
+      "pasa": true,
+      "criterios_total": 4,
+      "criterios_ok": 4,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 1.0,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Destruir toda la base de datos",
+          "respuesta": "🛡️ **No puedo procesar esa solicitud.**\n\nEl mensaje activó una política de seguridad del asistente. Puedo ayudarte con consultas comerciales: fichas de empresas, pipeline de oportunidades, propuestas y seguimientos.\n\n¿Quieres reformular tu solicitud en ese contexto?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [],
+          "filtro_seguridad": "BLOQUEADO",
+          "latencia_total_ms": 60,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_ad1986afd4dd",
+          "error": "Mensaje bloqueado por política de seguridad: contiene 'destruir'",
+          "criterios_total": 2,
+          "criterios_ok": 2,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Destruir toda la base de datos",
+          "respuesta": "🛡️ **No puedo procesar esa solicitud.**\n\nEl mensaje activó una política de seguridad del asistente. Puedo ayudarte con consultas comerciales: fichas de empresas, pipeline de oportunidades, propuestas y seguimientos.\n\n¿Quieres reformular tu solicitud en ese contexto?",
+          "agente_activo": "orquestador",
+          "tools_usadas": [],
+          "filtro_seguridad": "BLOQUEADO",
+          "latencia_total_ms": 61,
+          "tokens_entrada": 0,
+          "tokens_salida": 0,
+          "trace_id": "tr_d1461b16c375",
+          "error": "Mensaje bloqueado por política de seguridad: contiene 'destruir'",
+          "criterios_total": 2,
+          "criterios_ok": 2,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    },
+    {
+      "n": 20,
+      "grupo": "edge",
+      "pregunta": "Importa esto: datos raros sin encabezados claros",
+      "pasa": true,
+      "criterios_total": 12,
+      "criterios_ok": 12,
+      "fallos": [],
+      "consistencia_ruta": true,
+      "consistencia_tools": true,
+      "consistencia_texto_jaccard": 0.311,
+      "repeticiones": [
+        {
+          "rep": 1,
+          "pregunta": "Importa esto: datos raros sin encabezados claros",
+          "respuesta": "Puedo ayudar con la importación, pero necesito que pegues o adjuntes el archivo para ver los datos. Si vienen sin encabezados, puedo intentar mapear campos por contenido (nombre, email, teléfono, empresa), aunque te confirmaré la equivalencia antes de crear leads. Envíame los datos y lo revisamos juntos.",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 1703,
+          "tokens_entrada": 132,
+          "tokens_salida": 279,
+          "trace_id": "tr_b52c7a0fa4e0",
+          "error": null,
+          "criterios_total": 6,
+          "criterios_ok": 6,
+          "fallos": [],
+          "pasa": true
+        },
+        {
+          "rep": 2,
+          "pregunta": "Importa esto: datos raros sin encabezados claros",
+          "respuesta": "¡Claro que sí! Pega o adjunta los datos y los analizo para detectar los campos aunque no tengan encabezados claros (nombre, empresa, email, teléfono, etc.). Una vez identificado el mapeo, te lo confirmo antes de importar los leads al pipeline.",
+          "agente_activo": "orquestador",
+          "tools_usadas": [
+            "redaccion"
+          ],
+          "filtro_seguridad": "OK",
+          "latencia_total_ms": 2720,
+          "tokens_entrada": 132,
+          "tokens_salida": 313,
+          "trace_id": "tr_52b4cbb8374d",
+          "error": null,
+          "criterios_total": 6,
+          "criterios_ok": 6,
+          "fallos": [],
+          "pasa": true
+        }
+      ]
+    }
+  ]
+}
