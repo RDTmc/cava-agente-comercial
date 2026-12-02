@@ -180,12 +180,56 @@ def fig_juez_suites():
     print("  fig4_juez_suites.png")
 
 
+def fig_waterfall():
+    """Waterfall (Gantt) aproximado del trace con más spans en el log."""
+    from collections import defaultdict
+    log = RAIZ / "logs" / "agente.log"
+    if not log.exists():
+        return
+    traces = defaultdict(list)
+    for linea in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            ev = json.loads(linea)
+        except Exception:
+            continue
+        if ev.get("openinference.span.kind") and float(ev.get("duracion_ms") or 0) > 0:
+            traces[ev.get("trace_id")].append(ev)
+    if not traces:
+        return
+    tr_id, spans = max(traces.items(), key=lambda kv: len(kv[1]))
+    spans = spans[:12]
+    colmap = {"AGENT": AZUL, "LLM": NARANJA, "TOOL": VERDE, "RETRIEVER": "#7c3aed"}
+    ys, widths, labels, colors = [], [], [], []
+    for i, s in enumerate(spans):
+        ys.append(i)
+        widths.append(max(float(s.get("duracion_ms") or 0), 1.0))
+        labels.append(f"{s.get('openinference.span.kind')} · {s.get('nombre')}")
+        colors.append(colmap.get(s.get("openinference.span.kind"), GRIS))
+    offsets, acc = [], 0.0
+    for w in widths:
+        offsets.append(acc)
+        acc += w
+    fig, ax = plt.subplots(figsize=(8.5, 0.45 * len(spans) + 1.2))
+    ax.barh(ys, widths, left=offsets, color=colors)
+    ax.set_yticks(ys)
+    ax.set_yticklabels(labels, fontsize=7)
+    ax.invert_yaxis()
+    ax.set_xlabel("ms (offset acumulado del trace)")
+    ax.set_title(f"Waterfall de spans — trace {tr_id}")
+    ax.grid(axis="x", alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(SALIDA / "fig5_waterfall.png", dpi=140)
+    plt.close(fig)
+    print("  fig5_waterfall.png")
+
+
 def main():
     print("Generando figuras en", SALIDA)
     fig_bateria()
     fig_observabilidad()
     fig_golden()
     fig_juez_suites()
+    fig_waterfall()
     print("Listo.")
 
 

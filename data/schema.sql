@@ -145,6 +145,8 @@ CREATE TABLE IF NOT EXISTS memoria_episodica (
     tokens_entrada INTEGER,
     tokens_salida INTEGER,
     latencia_ms INTEGER,
+    ttft_ms INTEGER,               -- Time To First Token (ms)
+    costo_usd DOUBLE,              -- costo del turno (USD, del proveedor)
     modelo_usado VARCHAR,
     exito BOOLEAN DEFAULT TRUE,
     error_mensaje TEXT,

@@ -232,8 +232,9 @@ def _render_evaluacion_avanzada():
     adv = _cargar_evaluacion("adversarial_resultados.json")
     tooli = _cargar_evaluacion("tool_injection_resultados.json")
     gate = _cargar_evaluacion("ci_gate_resultado.json")
+    alertas = _cargar_evaluacion("alertas_resultado.json")
 
-    if not any([golden, juez, chaos, adv, tooli, gate]):
+    if not any([golden, juez, chaos, adv, tooli, gate, alertas]):
         return
 
     st.markdown(
@@ -244,7 +245,7 @@ def _render_evaluacion_avanzada():
     )
 
     tabs = st.tabs(["Golden Dataset", "Retrieval + Juez", "Caos / Adversarial",
-                    "Gate CI"])
+                    "Gate CI", "Latencia fina / Alertas"])
 
     # ---- Tab 1: Golden ----
     with tabs[0]:
@@ -334,6 +335,75 @@ def _render_evaluacion_avanzada():
                 hide_index=True, width="stretch")
             st.caption(f"Resultado: {'PASA' if gate['pasa'] else 'BLOQUEA'} · "
                        f"cola humana: {len(gate.get('cola_humana', []))} casos")
+
+    # ---- Tab 5: Latencia fina / Alertas ----
+    with tabs[4]:
+        if not alertas:
+            st.caption("Falta `docs/alertas_resultado.json` "
+                       "(corre `python scripts/alertas_observabilidad.py`).")
+        else:
+            m = alertas.get("metricas", {})
+            c = st.columns(4, gap="small")
+            c[0].metric("Latencia p95", _fmt_ms(m.get("latencia_p95_ms")))
+            c[1].metric("TTFT p95", _fmt_ms(m.get("ttft_p95_ms")))
+            c[2].metric("Tokens/seg", m.get("tokens_por_seg_prom"))
+            c[3].metric("Costo total", f"US${m.get('costo_total_usd', 0):.4f}")
+            st.dataframe(
+                [{"Alerta": a["alerta"], "Valor": a["valor"], "Umbral": a["umbral"],
+                  "Estado": "DISPARA" if a["dispara"] else "OK"}
+                 for a in alertas.get("alertas", [])],
+                hide_index=True, width="stretch")
+            n = alertas.get("disparadas", 0)
+            st.caption(f"Alertas disparadas: {n} · "
+                       f"tokens máx/turno: {m.get('tokens_max_turno')} · "
+                       f"tool failure: {m.get('tool_failure_pct')}%")
+
+    with st.expander("Sandbox — simulador de trazas (Session → Trace → Span)"):
+        escenario = st.selectbox(
+            "Escenario",
+            ["Nominal (Retriever→LLM→Tool→LLM)",
+             "Error 429 en API (fallback)",
+             "Bucle de herramienta (circuit breaker)",
+             "Latencia Vector DB"],
+            key="sandbox_escenario")
+        escenarios = {
+            "Nominal (Retriever→LLM→Tool→LLM)": [
+                ("sp_root", "AGENT", None, 2410, True),
+                ("sp_ret", "RETRIEVER", "sp_root", 380, True),
+                ("sp_llm", "LLM", "sp_root", 690, True),
+                ("sp_tool", "TOOL", "sp_llm", 120, True),
+                ("sp_llm2", "LLM", "sp_root", 580, True),
+            ],
+            "Error 429 en API (fallback)": [
+                ("sp_root", "AGENT", None, 1980, True),
+                ("sp_llm", "LLM", "sp_root", 640, True),
+                ("sp_tool", "TOOL", "sp_llm", 900, False),
+                ("sp_llm2", "LLM", "sp_root", 400, True),
+            ],
+            "Bucle de herramienta (circuit breaker)": [
+                ("sp_root", "AGENT", None, 3200, True),
+                ("sp_llm", "LLM", "sp_root", 700, True),
+                ("sp_tool1", "TOOL", "sp_llm", 800, True),
+                ("sp_tool2", "TOOL", "sp_llm", 820, True),
+                ("sp_tool3", "TOOL", "sp_llm", 790, False),
+                ("sp_breaker", "TOOL", "sp_llm", 0, False),
+            ],
+            "Latencia Vector DB": [
+                ("sp_root", "AGENT", None, 3480, True),
+                ("sp_ret", "RETRIEVER", "sp_root", 2150, True),
+                ("sp_llm", "LLM", "sp_root", 900, True),
+            ],
+        }
+        spans = escenarios[escenario]
+        maxd = max((s[3] for s in spans), default=1) or 1
+        st.dataframe(
+            [{"span_id": s[0], "kind": s[1], "parent": s[2] or "(raíz)",
+              "duración_ms": s[3], "estado": "OK" if s[4] else "ERROR",
+              "waterfall": "█" * max(1, int(24 * s[3] / maxd))}
+             for s in spans],
+            hide_index=True, width="stretch")
+        st.caption("Simulación ilustrativa (misma jerarquía Session→Trace→Span). "
+                   "Los escenarios reales se ejecutan con `scripts/chaos_resilience.py`.")
 
 
 def render_metricas_agentes(agente: CAVAAgent):

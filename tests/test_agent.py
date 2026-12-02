@@ -147,6 +147,19 @@ class TestGuardrails:
         assert "valid" in r["respuesta"].lower()
 
 
+    def test_circuit_breaker_limita_iteraciones(self, agent):
+        agent._tool_calls = {}
+
+        def dummy(db, **kwargs):
+            return {"ok": True}
+
+        for _ in range(3):
+            agent._llamar_tool(dummy, agent.db)
+        import pytest as _pytest
+        with _pytest.raises(RuntimeError):
+            agent._llamar_tool(dummy, agent.db)
+
+
 class TestEmbeddings:
     """El embedding faltante se calcula (no un vector de dimensión incorrecta)."""
 

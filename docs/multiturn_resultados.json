@@ -1,6 +1,6 @@
 {
   "resumen": {
-    "fecha": "2026-12-02 17:43:51",
+    "fecha": "2026-12-02 18:36:53",
     "escenarios": 6,
     "pasan": 6,
     "pct": 100.0
@@ -55,14 +55,14 @@
       "turnos": [
         {
           "pregunta": "Hola, ¿quién eres?",
-          "respuesta": "¡Hola! Soy el Orquestador de CAVA, el asistente del estudio de branding y packaging B2B. Estoy activo y listo para ayudarte: puedo importar leads, consultar fichas de empresa, revisar el pipeline o generar propuestas. ¿Por dónde empezamos?",
+          "respuesta": "¡Hola! Soy el Orquestador de CAVA, el asistente del estudio de branding y packaging, y estoy activo y listo para ayudarte. Puedo apoyarte con acciones como importar leads, consultar fichas de empresa, revisar el pipeline o generar propuestas. ¿Qué te gustaría hacer hoy?",
           "agente": "orquestador",
           "pasa": true,
           "fallos": []
         },
         {
           "pregunta": "Gracias por la ayuda",
-          "respuesta": "¡De nada! Aquí estaré cuando necesites importar leads, revisar el pipeline o preparar una propuesta. ¡Que tengas un gran día! 🙌",
+          "respuesta": "¡Con gusto! Estoy aquí cuando necesites algo, ya sea revisar el pipeline, consultar una ficha de empresa o preparar una propuesta. ¡Que tengas un excelente día! 🙌",
           "agente": "orquestador",
           "pasa": true,
           "fallos": []
@@ -83,7 +83,7 @@
         },
         {
           "pregunta": "Hazlo más breve",
-          "respuesta": "**Asunto:** Seguimiento — Propuesta Bruma Alimentos\n\nHola, retomo la conversación sobre la propuesta de rediseño de envases ($25.0M). ¿Pudieron revisarla? Quedo atento a cualquier duda o para agendar una llamada breve.\n\nSaludos,\n[Tu nombre] — CAVA",
+          "respuesta": "**Asunto:** Seguimiento — Propuesta Bruma Alimentos\n\nHola:\n\nRetomo la propuesta de rediseño de envases ($25.0M). ¿Tuvieron chance de revisarla? Quedo atento a dudas o para agendar una llamada breve.\n\nSaludos,\n[Tu nombre] — CAVA",
           "agente": "orquestador",
           "pasa": true,
           "fallos": []
@@ -104,7 +104,7 @@
         },
         {
           "pregunta": "Sí, confirma",
-          "respuesta": "✅ Confirmación recibida. El sistema procederá a enviar la notificación al cliente de la oportunidad #14; ten en cuenta que, según el SOP, cada touchpoint debe quedar registrado en actividades [doc 7]. ¿Te ayudo con algo más, como revisar el cronograma de seguimiento post-propuesta?",
+          "respuesta": "✅ Confirmación recibida. El sistema procederá a enviar la notificación al cliente de la oportunidad #14 y registrará el touchpoint en actividades según el SOP de seguimiento [doc 7].\n\n¿Te ayudo con algo más, como revisar el cronograma de seguimiento post-propuesta para esta oportunidad?",
           "agente": "orquestador",
           "pasa": true,
           "fallos": []

@@ -161,6 +161,7 @@ python scripts/adversarial_injection.py      # inyección indirecta en documento
 python scripts/tool_injection.py             # inyección por tools / memoria semántica
 python scripts/multiturn_tests.py            # conversación multi-turno
 python scripts/ci_gate.py                    # gate de calidad (exit != 0 bloquea)
+python scripts/alertas_observabilidad.py     # alertas (p95>5s, TTFT, tokens, tools)
 python scripts/generar_figuras.py            # figuras (se generan fuera del repo)
 ```
 

@@ -267,6 +267,11 @@ salida adjunta spans RETRIEVER/LLM/TOOL para auditar cualquier fallo.
 - **#5 (hecho)**: panel «Evaluación avanzada» en Métricas con pestañas Golden,
   Retrieval+Juez, Caos/Adversarial y Gate CI (`streamlit_app/components/metrics.py`).
 - **Opcional**: re-ranking/MMR de retrieval si crece el corpus; más canarios.
+- **Brechas EP3 cerradas (observabilidad fina)**: TTFT + throughput + costo,
+  alertas de producción (`scripts/alertas_observabilidad.py`), circuit breaker
+  (máx. 3 por tool) + handoff, atributos OpenInference ampliados, waterfall
+  (`fig5_waterfall.png`) y sandbox simulador en el dashboard. Ver
+  `docs/observabilidad_fina.md`.
 
 ---
 

@@ -23,14 +23,14 @@
     },
     {
       "metrica": "Faithfulness (prom)",
-      "valor": 0.949,
+      "valor": 0.963,
       "umbral": 0.85,
       "ok": true,
       "duro": true
     },
     {
       "metrica": "Relevance (prom)",
-      "valor": 0.868,
+      "valor": 0.864,
       "umbral": 0.85,
       "ok": true,
       "duro": false
@@ -62,6 +62,13 @@
       "umbral": 80.0,
       "ok": true,
       "duro": false
+    },
+    {
+      "metrica": "Throughput t/s",
+      "valor": 95.4,
+      "umbral": 45.0,
+      "ok": true,
+      "duro": false
     }
   ],
   "duras": 7,
@@ -83,14 +90,11 @@
     "D34",
     "M08",
     "T10",
+    "T13",
     "T16",
-    "T18",
-    "T22",
+    "T23",
     "T28",
     "T32",
-    "T35",
-    "T36",
-    "T37",
     "T39"
   ]
 }

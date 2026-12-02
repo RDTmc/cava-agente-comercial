@@ -58,6 +58,10 @@ load_dotenv()
 # confirmación explícita del usuario (autonomía graduada 🟡/🔴).
 TOOLS_SENSIBLES = {"actualizar_crm", "notificar_cliente", "importar_csv"}
 
+# Circuit breaker: tope estricto de iteraciones por herramienta en un turno
+# (evita bucles ReAct que agotan presupuesto/latencia).
+MAX_ITERACIONES_TOOL = 3
+
 # Temas claramente fuera del dominio comercial (branding/packaging B2B). Si el
 # mensaje cae aquí y no hay acción de CRM, se responde con un rechazo amable en
 # lugar de dejar que el LLM conteste con conocimiento paramétrico (alucinación).
@@ -164,6 +168,11 @@ class AgentState:
     tokens_entrada_turno: int = 0
     tokens_salida_turno: int = 0
     llamadas_llm_turno: int = 0
+    tool_calls_turno: int = 0
+    costo_turno_usd: float = 0.0
+    ttft_ultimo_ms: int = 0
+    ttft_turno_ms: Optional[int] = None
+    handoff_humano: bool = False
     origen: str = "api"  # 'chat' | 'test' | 'api'
 
     # Observabilidad y trazabilidad (OpenTelemetry + OpenInference)
@@ -189,6 +198,12 @@ class CAVAAgent:
         self._historial_conversacion: List = []
         # Collector de observabilidad por sesión (métricas acumuladas)
         self._obs_collector: Optional[ObservabilityCollector] = None
+        # Métricas finas de la última llamada LLM y circuit breaker de tools
+        self._ultimo_ttft_ms: int = 0
+        self._ultimo_costo_usd: float = 0.0
+        self._costo_turno_acum: float = 0.0
+        self._ttft_turno_min = None
+        self._tool_calls: Dict[str, int] = {}
         # Determinar test_mode: parametro > variable de entorno > False por defecto
         if test_mode is None:
             test_mode = CAVA_TEST_MODE
@@ -254,6 +269,49 @@ class CAVAAgent:
         contenido = getattr(respuesta, "content", "") or ""
         return not str(contenido).strip()
 
+    @staticmethod
+    def _extraer_costo(respuesta) -> float:
+        """Costo del turno en USD si el proveedor lo informa (OpenRouter)."""
+        rm = getattr(respuesta, "response_metadata", None) or {}
+        tu = rm.get("token_usage") or {}
+        try:
+            return float(tu.get("cost") or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _invocar_stream(self, llm, mensajes) -> tuple:
+        """Invoca el LLM en streaming para medir TTFT (Time To First Token).
+
+        Devuelve (respuesta_tipo_AIMessage, ttft_ms). Si el proveedor no soporta
+        streaming, lanza excepción y el llamador cae a `invoke`.
+        """
+        import time as _time
+        from langchain_core.messages import AIMessage
+
+        partes: list = []
+        ttft_ms = None
+        usage = {}
+        rmeta = {}
+        t0 = _time.time()
+        for chunk in llm.stream(mensajes):
+            contenido = getattr(chunk, "content", "") or ""
+            if contenido:
+                if ttft_ms is None:
+                    ttft_ms = int((_time.time() - t0) * 1000)
+                partes.append(contenido)
+            um = getattr(chunk, "usage_metadata", None)
+            if um:
+                usage = um
+            rm = getattr(chunk, "response_metadata", None)
+            if rm:
+                rmeta = rm
+        msg = AIMessage(content="".join(partes))
+        if usage:
+            msg.usage_metadata = usage
+        if rmeta:
+            msg.response_metadata = rmeta
+        return msg, ttft_ms
+
     def _invocar_con_reintentos(self, llm: ChatOpenAI, mensajes: list, rol: str) -> tuple:
         """
         Invocar LLM con reintentos acotados, presupuesto de tiempo y fallback.
@@ -283,11 +341,25 @@ class CAVAAgent:
 
         for intento in range(1, LLM_MAX_RETRIES + 1):
             try:
-                respuesta = llm.invoke(mensajes)
+                ttft_ms = None
+                try:
+                    # Streaming para medir TTFT; si el proveedor no lo soporta,
+                    # se cae a invoke (TTFT ≈ latencia).
+                    respuesta, ttft_ms = self._invocar_stream(llm, mensajes)
+                except Exception:
+                    respuesta = llm.invoke(mensajes)
                 if self._contenido_vacio(respuesta):
                     raise ValueError("respuesta vacía (tokens de razonamiento agotados)")
                 latencia_ms = int((_time.time() - inicio) * 1000)
                 tokens_entrada, tokens_salida = _medir(respuesta)
+                costo = self._extraer_costo(respuesta)
+                tps = (tokens_salida / (latencia_ms / 1000.0)) if latencia_ms > 0 else 0.0
+                self._ultimo_ttft_ms = ttft_ms if ttft_ms is not None else latencia_ms
+                self._ultimo_costo_usd = costo
+                self._costo_turno_acum += costo
+                if (self._ttft_turno_min is None
+                        or self._ultimo_ttft_ms < self._ttft_turno_min):
+                    self._ttft_turno_min = self._ultimo_ttft_ms
 
                 log_evento(
                     trace_id=trace_id,
@@ -301,6 +373,9 @@ class CAVAAgent:
                         "llm.token_count.prompt": tokens_entrada,
                         "llm.token_count.completion": tokens_salida,
                         "llm.token_count.total": tokens_entrada + tokens_salida,
+                        "llm.ttft_ms": ttft_ms,
+                        "llm.tokens_per_sec": round(tps, 2),
+                        "llm.cost_usd": costo,
                         "llm.rol": rol,
                         "llm.intento": intento,
                     },
@@ -834,11 +909,28 @@ class CAVAAgent:
         inicio = time.time()
         exito = True
         error_msg = None
+        error_type = None
+        # Circuit breaker: tope de iteraciones por herramienta en el turno.
+        self._tool_calls[tool_name] = self._tool_calls.get(tool_name, 0) + 1
+        if self._tool_calls[tool_name] > MAX_ITERACIONES_TOOL:
+            error_msg = (f"circuit breaker: '{tool_name}' superó "
+                         f"{MAX_ITERACIONES_TOOL} iteraciones en el turno")
+            exito = False
+            log_evento(
+                trace_id=trace_id, span_id=span_id, parent_span_id=parent_span_id,
+                span_kind="TOOL", nombre=f"tool.{tool_name}", duracion_ms=0.0,
+                atributos={"tool.name": tool_name, "tool.status": "circuit_breaker",
+                           "error.type": "MaxIterationsExceeded",
+                           "tool.iteraciones": self._tool_calls[tool_name]},
+                exito=False, error=error_msg,
+            )
+            raise RuntimeError(error_msg)
         try:
             resultado = fn(db, **args)
             return resultado
         except Exception as exc:
             exito = False
+            error_type = type(exc).__name__
             error_msg = str(exc)
             raise
         finally:
@@ -852,6 +944,8 @@ class CAVAAgent:
                 duracion_ms=duracion_ms,
                 atributos={
                     "tool.name": tool_name,
+                    "tool.status": "success" if exito else "error",
+                    "error.type": error_type,
                     "tool.argumentos": {k: str(v)[:200] for k, v in args.items()},
                 },
                 exito=exito,
@@ -935,6 +1029,9 @@ class CAVAAgent:
             except Exception as e:
                 state.error = f"Error en paso {i} ({paso.descripcion}): {str(e)}"
                 paso.error = str(e)
+                # Handoff graceful: un breaker o fallo repetido escala a humano.
+                if "circuit breaker" in str(e).lower():
+                    state.handoff_humano = True
                 break
         
         state.tarea_completada = True
@@ -1387,6 +1484,11 @@ class CAVAAgent:
                     "retrieval.query": (state.mensaje_usuario or "")[:200],
                     "retrieval.top_k": 8,
                     "retrieval.umbral_distancia": 0.65,
+                    "db.system": "duckdb_vss",
+                    "embeddings.model_name": getattr(self.embeddings, "modelo_nombre", None),
+                    "retrieval.documents.count": len(doc_ids),
+                    "retrieval.min_distance": (min(distancias) if distancias else None),
+                    "retrieval.min_score": (round(1.0 - min(distancias), 4) if distancias else None),
                     "retrieval.doc_ids": doc_ids,
                     "retrieval.distancias": distancias,
                     "retrieval.n_hechos": n_hechos,
@@ -1761,6 +1863,8 @@ HERRAMIENTAS:
             tokens_entrada=state.tokens_entrada_turno or state.tokens_entrada_ultimo,
             tokens_salida=state.tokens_salida_turno or state.tokens_salida_ultimo,
             latencia_ms=int(duracion_turno_ms or state.latencia_ultimo_ms),
+            ttft_ms=self._ttft_turno_min,
+            costo_usd=round(self._costo_turno_acum, 6),
             modelo_usado=modelo_usado,
             exito=(state.error is None) or bloqueo_seguridad,
             error_mensaje=state.error,
@@ -1831,6 +1935,12 @@ REGLAS:
                     "Puedo ayudarte con consultas comerciales: fichas de empresas, "
                     "pipeline de oportunidades, propuestas y seguimientos.\n\n"
                     "¿Quieres reformular tu solicitud en ese contexto?"
+                )
+            if "circuit breaker" in error.lower():
+                return (
+                    "🟠 **Se detuvo la ejecución por seguridad** (posible bucle de "
+                    "herramientas). El caso quedó marcado para **revisión humana**.\n\n"
+                    "¿Quieres reformular la solicitud de otra manera?"
                 )
             return f"⚠️ Ocurrió un error procesando tu solicitud: {error}"
 
@@ -2134,6 +2244,9 @@ REGLAS:
         # Reiniciar attrs de observabilidad por turno (trace/span padre se renuevan)
         self._trace_id_actual = ""
         self._span_id_padre_actual = None
+        self._tool_calls = {}
+        self._costo_turno_acum = 0.0
+        self._ttft_turno_min = None
         t0 = time.time()
 
         estado_inicial = AgentState(

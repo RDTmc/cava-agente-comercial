@@ -108,6 +108,13 @@ def main():
     if mt:
         checks.append(_check("Multi-turno %", mt["resumen"]["pct"], 80.0, duro=False))
 
+    # --- Observabilidad fina (informativo): throughput y alertas ---
+    alertas = _cargar("alertas_resultado.json", args.permitir_faltantes)
+    if alertas:
+        m = alertas.get("metricas", {})
+        checks.append(_check("Throughput t/s", m.get("tokens_por_seg_prom"),
+                             45.0, duro=False))
+
     duras = [c for c in checks if c["duro"]]
     fallos = [c for c in duras if not c["ok"]]
 

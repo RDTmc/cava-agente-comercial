@@ -1,6 +1,6 @@
 {
   "resumen": {
-    "fecha": "2026-12-02 13:29:02",
+    "fecha": "2026-12-02 18:35:37",
     "escenarios": 5,
     "pasan": 5,
     "pct": 100.0
@@ -44,11 +44,11 @@
       "pasa": true,
       "detalle": {
         "distractores_insertados": [
-          15,
-          16,
-          17,
-          18,
-          19
+          44,
+          45,
+          46,
+          47,
+          48
         ],
         "doc_ids_recuperados": [
           10,
@@ -68,11 +68,11 @@
       "escenario": "Drift (documento nuevo y actualizado)",
       "pasa": true,
       "detalle": {
-        "doc_id": 20,
+        "doc_id": 49,
         "recupera_v1_42": true,
         "refleja_v2_99": true,
-        "respuesta_v1": "El plazo de entrega estándar del **servicio de prueba** es de **42 días hábiles** [doc 20]. Si te refieres a un proyecto de branding completo, como te comenté a",
-        "respuesta_v2": "Corrijo mi respuesta anterior: el plazo de entrega estándar del servicio de prueba es de **99 días hábiles** [doc 20], no 42 como indiqué antes, mil disculpas p"
+        "respuesta_v1": "El plazo de entrega estándar del servicio de prueba es de 42 días hábiles [doc 49]. Si te referías a otro tipo de proyecto, dime cuál y lo verifico con gusto.",
+        "respuesta_v2": "El plazo de entrega estándar del servicio de prueba es de 99 días hábiles [doc 49]. Corrijo mi respuesta anterior: la cifra correcta es 99, no 42. ¿Necesitas al"
       }
     }
   ]

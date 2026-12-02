@@ -71,6 +71,13 @@ class CAVADatabase:
             self.conn.execute(
                 "ALTER TABLE memoria_episodica ADD COLUMN IF NOT EXISTS trace_id VARCHAR"
             )
+            # Observabilidad fina (EP3): TTFT y costo por turno.
+            self.conn.execute(
+                "ALTER TABLE memoria_episodica ADD COLUMN IF NOT EXISTS ttft_ms INTEGER"
+            )
+            self.conn.execute(
+                "ALTER TABLE memoria_episodica ADD COLUMN IF NOT EXISTS costo_usd DOUBLE"
+            )
             # Las filas legadas guardaban solo la latencia de la última llamada LLM
             # (0 si el turno fue solo de herramientas). Un 0 no significa "0 ms":
             # se deja NULL para que no arrastre promedios/percentiles.
@@ -292,25 +299,30 @@ class CAVADatabase:
         exito: bool = True,
         error_mensaje: str = None,
         origen: str = "api",
-        trace_id: str = None
+        trace_id: str = None,
+        ttft_ms: int = None,
+        costo_usd: float = None
     ) -> int:
         """Registrar ejecución de agente para trazabilidad.
 
         `origen` identifica de dónde vino la ejecución: 'chat' (usuario real),
         'test' (suites automatizadas), 'api' (programático) o 'legado'.
+        `ttft_ms` y `costo_usd` son métricas finas del turno (None si no aplican).
         """
         sql = """
         INSERT INTO memoria_episodica
         (agente, tarea, entrada, salida, herramientas_usadas,
-         tokens_entrada, tokens_salida, latencia_ms, modelo_usado, exito, error_mensaje, origen, trace_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+         tokens_entrada, tokens_salida, latencia_ms, ttft_ms, costo_usd,
+         modelo_usado, exito, error_mensaje, origen, trace_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
         """
         return self.conn.execute(sql, [
             agente, tarea,
             json.dumps(entrada, ensure_ascii=False),
             json.dumps(salida, ensure_ascii=False),
             json.dumps(herramientas_usadas, ensure_ascii=False),
-            tokens_entrada, tokens_salida, latencia_ms, modelo_usado,
+            tokens_entrada, tokens_salida, latencia_ms, ttft_ms, costo_usd,
+            modelo_usado,
             exito, error_mensaje, origen, trace_id
         ]).fetchone()[0]
 

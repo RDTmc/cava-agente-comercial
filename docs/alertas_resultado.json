@@ -1,0 +1,52 @@
+{
+  "fecha": "2026-12-02 18:45:34",
+  "metricas": {
+    "traces": 3145,
+    "latencia_p95_ms": 5987.51,
+    "latencia_p50_ms": 154.0,
+    "ttft_p95_ms": 4355.0,
+    "ttft_prom_ms": 1794.0,
+    "tokens_por_seg_prom": 95.4,
+    "tokens_max_turno": 2654,
+    "tool_failure_pct": 1.11,
+    "costo_total_usd": 0.000194
+  },
+  "alertas": [
+    {
+      "alerta": "latencia_p95_ms",
+      "valor": 5987.51,
+      "umbral": 5000.0,
+      "dispara": true,
+      "detalle": "Latencia p95 del turno > 5 s"
+    },
+    {
+      "alerta": "tokens_max_turno",
+      "valor": 2654,
+      "umbral": 15000,
+      "dispara": false,
+      "detalle": "Pico de tokens por turno > 15k"
+    },
+    {
+      "alerta": "ttft_p95_ms",
+      "valor": 4355.0,
+      "umbral": 600.0,
+      "dispara": true,
+      "detalle": "TTFT p95 > 600 ms"
+    },
+    {
+      "alerta": "tool_failure_pct",
+      "valor": 1.11,
+      "umbral": 2.5,
+      "dispara": false,
+      "detalle": "Tool Failure Rate > 2.5 %"
+    },
+    {
+      "alerta": "tokens_por_seg_prom",
+      "valor": 95.4,
+      "umbral": 45.0,
+      "dispara": false,
+      "detalle": "Throughput < 45 t/s"
+    }
+  ],
+  "disparadas": 2
+}
