@@ -61,6 +61,25 @@ class CAVADatabase:
                 if any(x in err for x in ["already exists", "duplicate key", "constraint error"]):
                     continue
                 raise
+        # Migración: distinguir origen de la ejecución (chat/api/test/legado).
+        # Las filas previas quedan como 'legado' porque no hay forma fiable de
+        # clasificarlas retroactivamente.
+        try:
+            self.conn.execute(
+                "ALTER TABLE memoria_episodica ADD COLUMN IF NOT EXISTS origen VARCHAR DEFAULT 'legado'"
+            )
+            self.conn.execute(
+                "ALTER TABLE memoria_episodica ADD COLUMN IF NOT EXISTS trace_id VARCHAR"
+            )
+            # Las filas legadas guardaban solo la latencia de la última llamada LLM
+            # (0 si el turno fue solo de herramientas). Un 0 no significa "0 ms":
+            # se deja NULL para que no arrastre promedios/percentiles.
+            self.conn.execute(
+                "UPDATE memoria_episodica SET latencia_ms = NULL "
+                "WHERE latencia_ms = 0 AND origen = 'legado'"
+            )
+        except Exception:
+            pass
         print(f"[OK] Esquema inicializado en {self.db_path}")
 
     def verificar_conexion(self) -> bool:
@@ -264,14 +283,20 @@ class CAVADatabase:
         latencia_ms: int,
         modelo_usado: str,
         exito: bool = True,
-        error_mensaje: str = None
+        error_mensaje: str = None,
+        origen: str = "api",
+        trace_id: str = None
     ) -> int:
-        """Registrar ejecución de agente para trazabilidad."""
+        """Registrar ejecución de agente para trazabilidad.
+
+        `origen` identifica de dónde vino la ejecución: 'chat' (usuario real),
+        'test' (suites automatizadas), 'api' (programático) o 'legado'.
+        """
         sql = """
         INSERT INTO memoria_episodica
         (agente, tarea, entrada, salida, herramientas_usadas,
-         tokens_entrada, tokens_salida, latencia_ms, modelo_usado, exito, error_mensaje)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+         tokens_entrada, tokens_salida, latencia_ms, modelo_usado, exito, error_mensaje, origen, trace_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
         """
         return self.conn.execute(sql, [
             agente, tarea,
@@ -279,39 +304,148 @@ class CAVADatabase:
             json.dumps(salida, ensure_ascii=False),
             json.dumps(herramientas_usadas, ensure_ascii=False),
             tokens_entrada, tokens_salida, latencia_ms, modelo_usado,
-            exito, error_mensaje
+            exito, error_mensaje, origen, trace_id
         ]).fetchone()[0]
 
-    def obtener_estadisticas_agente(self, agente: str, dias: int = 7) -> Dict:
-        """Estadísticas de uso de un agente (para observabilidad)."""
-        # DuckDB no soporta INTERVAL parameterizado, usar f-string para días
+    def _filtro_metricas(self, dias: int = 7, incluir_test: bool = False,
+                         incluir_legado: bool = True) -> tuple:
+        """Construir cláusula WHERE común para métricas históricas."""
+        condiciones = []
+        if dias and dias > 0:
+            condiciones.append(
+                f"fecha_ejecucion >= CURRENT_TIMESTAMP - INTERVAL '{int(dias)}' DAY"
+            )
+        if not incluir_test:
+            condiciones.append("(origen IS NULL OR origen <> 'test')")
+        if not incluir_legado:
+            condiciones.append("(origen IS NOT NULL AND origen <> 'legado')")
+        where = (" WHERE " + " AND ".join(condiciones)) if condiciones else ""
+        return where, []
+
+    def obtener_estadisticas_agente(self, agente: str, dias: int = 7,
+                                    incluir_test: bool = False,
+                                    incluir_legado: bool = True) -> Dict:
+        """Estadísticas históricas de un agente (persistidas en DuckDB)."""
+        where, params = self._filtro_metricas(dias, incluir_test, incluir_legado)
         sql = f"""
         SELECT
             COUNT(*) as total_ejecuciones,
-            AVG(latencia_ms) as latencia_promedio_ms,
-            SUM(tokens_entrada) as total_tokens_entrada,
-            SUM(tokens_salida) as total_tokens_salida,
-            SUM(CASE WHEN exito THEN 1 ELSE 0 END) * 1.0 / COUNT(*) as tasa_exito,
-            AVG(tokens_entrada + tokens_salida) as tokens_promedio_por_ejecucion
+            COALESCE(AVG(latencia_ms), 0) as latencia_promedio_ms,
+            COALESCE(MEDIAN(latencia_ms), 0) as latencia_mediana_ms,
+            COALESCE(QUANTILE_CONT(latencia_ms, 0.95), 0) as latencia_p95_ms,
+            COALESCE(SUM(tokens_entrada), 0) as total_tokens_entrada,
+            COALESCE(SUM(tokens_salida), 0) as total_tokens_salida,
+            COALESCE(AVG(tokens_entrada + tokens_salida), 0) as tokens_promedio_por_ejecucion,
+            COALESCE(AVG(CASE WHEN exito THEN 1 ELSE 0 END), 0) as tasa_exito,
+            COALESCE(SUM(CASE WHEN exito THEN 0 ELSE 1 END), 0) as total_errores
         FROM memoria_episodica
-        WHERE agente = ?
-          AND fecha_ejecucion >= CURRENT_TIMESTAMP - INTERVAL '{dias}' DAY
+        {where}{' AND ' if where else ' WHERE '}agente = ?
         """
-        row = self.conn.execute(sql, [agente]).fetchone()
+        row = self.conn.execute(sql, params + [agente]).fetchone()
         if row and row[0]:
             return {
-                "total_ejecuciones": row[0],
-                "latencia_promedio_ms": round(row[1] or 0, 2),
-                "total_tokens_entrada": row[2] or 0,
-                "total_tokens_salida": row[3] or 0,
-                "tasa_exito": round(row[4] or 0, 4),
-                "tokens_promedio_por_ejecucion": round(row[5] or 0, 2)
+                "total_ejecuciones": int(row[0]),
+                "latencia_promedio_ms": round(float(row[1] or 0), 1),
+                "latencia_mediana_ms": round(float(row[2] or 0), 1),
+                "latencia_p95_ms": round(float(row[3] or 0), 1),
+                "total_tokens_entrada": int(row[4] or 0),
+                "total_tokens_salida": int(row[5] or 0),
+                "tokens_promedio_por_ejecucion": round(float(row[6] or 0), 1),
+                "tasa_exito": round(float(row[7] or 0), 4),
+                "total_errores": int(row[8] or 0),
             }
         return {
             "total_ejecuciones": 0, "latencia_promedio_ms": 0,
+            "latencia_mediana_ms": 0, "latencia_p95_ms": 0,
             "total_tokens_entrada": 0, "total_tokens_salida": 0,
-            "tasa_exito": 0, "tokens_promedio_por_ejecucion": 0
+            "tokens_promedio_por_ejecucion": 0, "tasa_exito": 0,
+            "total_errores": 0,
         }
+
+    def obtener_metricas_por_agente(self, dias: int = 7, incluir_test: bool = False,
+                                    incluir_legado: bool = True) -> List[Dict]:
+        """Métricas históricas agregadas de todos los agentes."""
+        where, params = self._filtro_metricas(dias, incluir_test, incluir_legado)
+        sql = f"""
+        SELECT
+            agente,
+            COUNT(*) as total_ejecuciones,
+            COALESCE(AVG(latencia_ms), 0) as latencia_promedio_ms,
+            COALESCE(MEDIAN(latencia_ms), 0) as latencia_mediana_ms,
+            COALESCE(QUANTILE_CONT(latencia_ms, 0.95), 0) as latencia_p95_ms,
+            COALESCE(SUM(tokens_entrada), 0) as total_tokens_entrada,
+            COALESCE(SUM(tokens_salida), 0) as total_tokens_salida,
+            COALESCE(AVG(CASE WHEN exito THEN 1 ELSE 0 END), 0) as tasa_exito,
+            COALESCE(SUM(CASE WHEN exito THEN 0 ELSE 1 END), 0) as total_errores
+        FROM memoria_episodica
+        {where}
+        GROUP BY agente
+        ORDER BY total_ejecuciones DESC
+        """
+        filas = self.conn.execute(sql, params).fetchall()
+        return [{
+            "agente": r[0],
+            "total_ejecuciones": int(r[1] or 0),
+            "latencia_promedio_ms": round(float(r[2] or 0), 1),
+            "latencia_mediana_ms": round(float(r[3] or 0), 1),
+            "latencia_p95_ms": round(float(r[4] or 0), 1),
+            "total_tokens_entrada": int(r[5] or 0),
+            "total_tokens_salida": int(r[6] or 0),
+            "tasa_exito": round(float(r[7] or 0), 4),
+            "total_errores": int(r[8] or 0),
+        } for r in filas]
+
+    def obtener_resumen_metricas(self, dias: int = 7, incluir_test: bool = False,
+                                 incluir_legado: bool = True) -> Dict:
+        """Totales globales para el encabezado de Métricas."""
+        where, params = self._filtro_metricas(dias, incluir_test, incluir_legado)
+        sql = f"""
+        SELECT COUNT(*), COALESCE(AVG(latencia_ms), 0),
+               COALESCE(QUANTILE_CONT(latencia_ms, 0.95), 0),
+               COALESCE(SUM(tokens_entrada + tokens_salida), 0),
+               COALESCE(AVG(CASE WHEN exito THEN 1 ELSE 0 END), 0),
+               COUNT(DISTINCT agente)
+        FROM memoria_episodica {where}
+        """
+        r = self.conn.execute(sql, params).fetchone()
+        return {
+            "total_ejecuciones": int(r[0] or 0),
+            "latencia_promedio_ms": round(float(r[1] or 0), 1),
+            "latencia_p95_ms": round(float(r[2] or 0), 1),
+            "total_tokens": int(r[3] or 0),
+            "tasa_exito": round(float(r[4] or 0), 4),
+            "agentes_activos": int(r[5] or 0),
+        }
+
+    def obtener_serie_temporal_agentes(self, dias: int = 7, incluir_test: bool = False,
+                                       incluir_legado: bool = True) -> List[Dict]:
+        """Ejecuciones y latencia por día y agente (para gráfico histórico)."""
+        where, params = self._filtro_metricas(dias, incluir_test, incluir_legado)
+        sql = f"""
+        SELECT CAST(fecha_ejecucion AS DATE) AS dia,
+               agente,
+               COUNT(*) AS ejecuciones,
+               COALESCE(AVG(latencia_ms), 0) AS latencia_promedio_ms,
+               COALESCE(AVG(CASE WHEN exito THEN 1 ELSE 0 END), 0) AS tasa_exito
+        FROM memoria_episodica {where}
+        GROUP BY 1, 2
+        ORDER BY 1, 2
+        """
+        return [{
+            "dia": r[0],
+            "agente": r[1],
+            "ejecuciones": int(r[2] or 0),
+            "latencia_promedio_ms": round(float(r[3] or 0), 1),
+            "tasa_exito": round(float(r[4] or 0), 4),
+        } for r in self.conn.execute(sql, params).fetchall()]
+
+    def contar_origenes_metricas(self) -> Dict[str, int]:
+        """Conteo de ejecuciones por origen (para avisar de datos legados)."""
+        filas = self.conn.execute(
+            "SELECT COALESCE(origen, 'legado') AS origen, COUNT(*) "
+            "FROM memoria_episodica GROUP BY 1"
+        ).fetchall()
+        return {r[0]: int(r[1]) for r in filas}
 
 
 # Instancia global singleton (patrón simple para la app)

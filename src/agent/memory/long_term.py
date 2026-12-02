@@ -144,7 +144,9 @@ class LongTermMemory:
         latencia_ms: int,
         modelo_usado: str,
         exito: bool = True,
-        error_mensaje: str = None
+        error_mensaje: str = None,
+        origen: str = "api",
+        trace_id: str = None
     ) -> int:
         """Registrar ejecución de agente para trazabilidad."""
         return self.db.registrar_memoria_episodica(
@@ -158,7 +160,9 @@ class LongTermMemory:
             latencia_ms=latencia_ms,
             modelo_usado=modelo_usado,
             exito=exito,
-            error_mensaje=error_mensaje
+            error_mensaje=error_mensaje,
+            origen=origen,
+            trace_id=trace_id
         )
 
     def obtener_historial_agente(

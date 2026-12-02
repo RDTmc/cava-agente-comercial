@@ -248,7 +248,7 @@ def _render_respuesta(res):
 def _procesar_mensaje(agente, prompt, oportunidad_id):
     try:
         with st.spinner("Escribiendo..."):
-            resultado = agente.procesar_mensaje(mensaje=prompt, oportunidad_id=oportunidad_id)
+            resultado = agente.procesar_mensaje(mensaje=prompt, oportunidad_id=oportunidad_id, origen="chat")
     except Exception as e:
         resultado = {
             "respuesta": str(e),

@@ -45,7 +45,7 @@ def main():
 
         t0 = time.time()
         try:
-            r = agent.procesar_mensaje(pregunta)
+            r = agent.procesar_mensaje(pregunta, origen="test")
             dt = time.time() - t0
 
             estado = r.get("estado", {})

@@ -55,14 +55,14 @@ def main():
 
     # Calentamiento: carga embeddings y conexiones, no se mide
     t0 = time.time()
-    agente.procesar_mensaje(PREGUNTA_CALENTAMIENTO)
+    agente.procesar_mensaje(PREGUNTA_CALENTAMIENTO, origen="test")
     print(f"Calentamiento: {int((time.time() - t0) * 1000)} ms\n")
 
     por_pregunta = {p: [] for p in PREGUNTAS}
     filas = []
     for ronda in range(1, args.rondas + 1):
         for pregunta in PREGUNTAS:
-            r = agente.procesar_mensaje(pregunta)
+            r = agente.procesar_mensaje(pregunta, origen="test")
             ms = r.get("latencia_total_ms", 0)
             por_pregunta[pregunta].append(ms)
             filas.append((ronda, ms, r.get("agente_activo"), pregunta))

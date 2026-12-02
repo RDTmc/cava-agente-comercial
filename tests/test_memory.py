@@ -107,7 +107,8 @@ class TestLongTermMemory:
             tokens_entrada=100,
             tokens_salida=50,
             latencia_ms=500,
-            modelo_usado="mock-test"
+            modelo_usado="mock-test",
+            origen="test"
         )
         assert exec_id > 0
 
@@ -121,6 +122,67 @@ class TestLongTermMemory:
         stats = mem.obtener_estadisticas_uso("investigador", dias=7)
         assert "total_ejecuciones" in stats
         assert "tasa_exito" in stats
+
+
+class TestMetricasHistoricas:
+    """Consultas históricas que alimentan la pantalla Métricas."""
+
+    @pytest.fixture(scope="class")
+    def filas(self, db):
+        """Insertar filas de prueba etiquetadas y limpiarlas al final."""
+        ids = []
+        for latencia, exito, tokens in [(1000, True, 100), (2000, True, 200), (3000, False, 300)]:
+            ids.append(db.registrar_memoria_episodica(
+                agente="redactor",
+                tarea="metricas_test_regresion",
+                entrada={"test": True},
+                salida={"ok": exito},
+                herramientas_usadas=[],
+                tokens_entrada=tokens,
+                tokens_salida=tokens,
+                latencia_ms=latencia,
+                modelo_usado="mock-test",
+                exito=exito,
+                origen="test",
+            ))
+        yield ids
+        db.conn.execute(
+            "DELETE FROM memoria_episodica WHERE tarea = 'metricas_test_regresion'"
+        )
+
+    def test_metricas_por_agente_incluye_pruebas(self, db, filas):
+        fila = next(
+            r for r in db.obtener_metricas_por_agente(1, incluir_test=True)
+            if r["agente"] == "redactor"
+        )
+        assert fila["total_ejecuciones"] >= 3
+        assert fila["latencia_p95_ms"] >= 2000
+        assert 0 < fila["tasa_exito"] < 1
+        assert fila["total_errores"] >= 1
+
+    def test_metricas_por_agente_excluye_pruebas(self, db, filas):
+        por_agente = {r["agente"]: r for r in db.obtener_metricas_por_agente(1, incluir_test=False)}
+        redactor = por_agente.get("redactor") or {"total_ejecuciones": 0}
+        esperado = db.conn.execute(
+            "SELECT COUNT(*) FROM memoria_episodica "
+            "WHERE agente = 'redactor' "
+            "AND fecha_ejecucion >= CURRENT_TIMESTAMP - INTERVAL '1' DAY "
+            "AND (origen IS NULL OR origen <> 'test')"
+        ).fetchone()[0]
+        assert redactor["total_ejecuciones"] == esperado
+
+    def test_resumen_y_serie(self, db, filas):
+        resumen = db.obtener_resumen_metricas(1, incluir_test=True)
+        assert resumen["total_ejecuciones"] >= 3
+        assert resumen["agentes_activos"] >= 1
+
+        serie = db.obtener_serie_temporal_agentes(1, incluir_test=True)
+        assert serie
+        assert all({"dia", "agente", "ejecuciones"} <= set(f) for f in serie)
+
+    def test_contar_origenes(self, db, filas):
+        origenes = db.contar_origenes_metricas()
+        assert origenes.get("test", 0) >= 3
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ Alcance: verificación end-to-end propia (20 preguntas con LLM real), AppTest de
 | --- | --- | --- | --- |
 | Chat | 11 | 11 | 0 |
 | Dashboard | 2 | 2 | 0 |
-| Métricas | 1 | 0 | 1 (mejora) |
+| Métricas | 1 | 1 | 0 |
 | CRM | 2 | 2 | 0 |
 | Seguridad (transversal) | 1 | 1 | 0 |
 | Datos / infraestructura | 2 | 2 | 0 (recomendación) |
@@ -106,9 +106,13 @@ Latencia: **p95 10.7 s → 4.2 s**, máximo **27.0 s → 4.2 s** (ver `docs/late
 ## 3. Pantalla Métricas
 
 ### 3.1 Las métricas se pierden al reiniciar
-- **Síntoma:** si no hubo ejecuciones en la sesión, las tarjetas muestran `—`.
-- **Causa:** `obtener_estadisticas()` agrega en memoria; no persiste histórico.
-- **Estado:** pendiente (mejora: leer los spans de `logs/agente.log` para histórico).
+- **Síntoma:** si no hubo ejecuciones en la sesión, las tarjetas mostraban `—`.
+- **Causa:** `obtener_estadisticas()` agregaba en memoria; no persistía histórico.
+- **Corrección:** la pantalla ahora lee el histórico persistido en DuckDB
+  (`memoria_episodica`), con filtro de periodo, p95, tokens, tasa de éxito,
+  serie de ejecuciones por día y origen etiquetado (`chat`/`test`/`api`/`legado`).
+  Ver `docs/metricas_historico.md`.
+- **Estado:** corregido (60/60 tests; histórico sobrevive reinicios).
 
 ---
 

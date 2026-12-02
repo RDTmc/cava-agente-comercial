@@ -20,7 +20,8 @@ class TestCAVAAgentE2E:
         """Test flujo completo: investigar lead."""
         result = agent.procesar_mensaje(
             "Investiga la empresa Agrícola Los Andes para primer contacto",
-            lead_id=1
+            lead_id=1,
+            origen="test",
         )
         assert "respuesta" in result
         assert "agente_activo" in result
@@ -30,25 +31,25 @@ class TestCAVAAgentE2E:
 
     def test_consultar_pipeline(self, agent):
         """Test consulta de pipeline."""
-        result = agent.procesar_mensaje("¿Cómo va el pipeline hoy?")
+        result = agent.procesar_mensaje("¿Cómo va el pipeline hoy?", origen="test")
         assert "respuesta" in result
         assert result["agente_activo"] == "director_comercial"
         assert "director_comercial" in result["tools_usadas"]
 
     def test_generar_propuesta(self, agent):
         """Test generación de propuesta."""
-        result = agent.procesar_mensaje("Genera propuesta para oportunidad 1", oportunidad_id=1)
+        result = agent.procesar_mensaje("Genera propuesta para oportunidad 1", oportunidad_id=1, origen="test")
         assert "respuesta" in result
         assert "redaccion" in result["tools_usadas"] or "generar_propuesta" in result["tools_usadas"]
 
     def test_reactivar_leads_frios(self, agent):
         """Test reactivación de leads."""
-        result = agent.procesar_mensaje("Reactiva leads fríos de más de 30 días")
+        result = agent.procesar_mensaje("Reactiva leads fríos de más de 30 días", origen="test")
         assert "respuesta" in result
 
     def test_contexto_lead_especifico(self, agent):
         """Test que el agente usa el lead_id del contexto."""
-        result = agent.procesar_mensaje("Dame info de este lead", lead_id=2)
+        result = agent.procesar_mensaje("Dame info de este lead", lead_id=2, origen="test")
         assert "respuesta" in result
 
     def test_estadisticas_agentes(self, agent):

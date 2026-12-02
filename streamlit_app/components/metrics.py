@@ -1,82 +1,152 @@
 """
 Componente de métricas de observabilidad de agentes.
-Muestra estadísticas de uso por agente: ejecuciones, latencia, tasa éxito, tokens.
+
+Muestra el histórico persistido en DuckDB (tabla `memoria_episodica`):
+ejecuciones, latencia (promedio/mediana/p95), tasa de éxito y tokens por agente,
+con filtro de periodo y serie temporal. El histórico sobrevive reinicios porque
+no vive en memoria del proceso.
 """
 
+import pandas as pd
 import streamlit as st
 from src.agent.core import CAVAAgent
+from src.rag.database import CAVADatabase
+
+
+PERIODOS = {
+    "Últimas 24 horas": 1,
+    "Últimos 7 días": 7,
+    "Últimos 30 días": 30,
+    "Todo el histórico": 0,
+}
+
+AGENTES_INFO = [
+    ("orquestador", "Orquestador", "Coordina y enruta"),
+    ("investigador", "Investigador", "Investiga leads/mercado"),
+    ("director_comercial", "Director Comercial", "Gestiona pipeline"),
+    ("redactor", "Redactor", "Genera propuestas/emails"),
+]
+
+
+def _fmt_ms(ms: float) -> str:
+    """Formatear latencia de forma compacta (ms o s)."""
+    if not ms:
+        return "—"
+    if ms >= 1000:
+        return f"{ms / 1000:.1f} s"
+    return f"{ms:.0f} ms"
+
+
+def _fmt_num(n: int) -> str:
+    return f"{int(n):,}".replace(",", ".")
+
+
+def _fmt_pct(tasa: float, ejecuciones: int) -> str:
+    return f"{tasa * 100:.1f}%" if ejecuciones else "—"
+
+
+def _tarjeta_agente(titulo: str, desc: str, s: dict) -> str:
+    """Un solo div raíz por markdown (evita contenedores sueltos)."""
+    ejecuciones = s.get("total_ejecuciones", 0)
+    lat_prom = s.get("latencia_promedio_ms", 0)
+    lat_p95 = s.get("latencia_p95_ms", 0)
+    tasa = s.get("tasa_exito", 0)
+    tokens = s.get("total_tokens_entrada", 0) + s.get("total_tokens_salida", 0)
+
+    return (
+        '<div style="background:#121826;border:1px solid #2a3446;border-radius:6px;'
+        'padding:16px 16px 14px 16px;height:100%;box-sizing:border-box;">'
+        f'<div style="font-weight:700;font-size:0.9375rem;color:#e8eaf2;">{titulo}</div>'
+        f'<div style="font-size:0.75rem;color:#a5a9b8;margin-bottom:12px;">{desc}</div>'
+        '<div style="display:flex;gap:24px;">'
+        '<div>'
+        '<div style="font-size:0.6875rem;color:#6b7280;">Ejecuciones</div>'
+        f'<div style="font-size:1.25rem;font-weight:600;color:#e8eaf2;">{_fmt_num(ejecuciones)}</div>'
+        '</div>'
+        '<div>'
+        '<div style="font-size:0.6875rem;color:#6b7280;">Latencia prom.</div>'
+        f'<div style="font-size:1.25rem;font-weight:600;color:#e8eaf2;">{_fmt_ms(lat_prom)}</div>'
+        '</div>'
+        '<div>'
+        '<div style="font-size:0.6875rem;color:#6b7280;">Tasa éxito</div>'
+        f'<div style="font-size:1.25rem;font-weight:600;color:#e8eaf2;">{_fmt_pct(tasa, ejecuciones)}</div>'
+        '</div>'
+        '</div>'
+        '<div style="display:flex;gap:24px;margin-top:10px;">'
+        '<div>'
+        '<div style="font-size:0.6875rem;color:#6b7280;">P95</div>'
+        f'<div style="font-size:0.75rem;color:#a5a9b8;">{_fmt_ms(lat_p95)}</div>'
+        '</div>'
+        '<div>'
+        '<div style="font-size:0.6875rem;color:#6b7280;">Tokens</div>'
+        f'<div style="font-size:0.75rem;color:#a5a9b8;">{_fmt_num(tokens)}</div>'
+        '</div>'
+        '</div>'
+        '</div>'
+    )
 
 
 def render_metricas_agentes(agente: CAVAAgent):
-    """
-    Renderizar métricas de uso de agentes.
-
-    Args:
-        agente: Instancia de CAVAAgent
-    """
+    """Renderizar métricas históricas de uso por agente."""
     st.markdown(
-        '<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
+        '<div style="font-size:2rem; font-weight:700; letter-spacing:-0.02em; '
+        'color:#e8eaf2; margin:0 0 0.5rem 0; text-align:center;">'
         "Métricas de Agentes (Observabilidad)</div>",
         unsafe_allow_html=True,
     )
 
+    db: CAVADatabase = agente.db
+
+    # --- Filtros ---
+    col_periodo, col_pruebas = st.columns([2, 1], gap="small")
+    with col_periodo:
+        periodo = st.selectbox(
+            "Periodo",
+            list(PERIODOS.keys()),
+            index=1,
+            label_visibility="collapsed",
+        )
+    with col_pruebas:
+        incluir_test = st.toggle("Incluir pruebas", value=False,
+                                 help="Muestra ejecuciones de suites automatizadas.")
+
+    dias = PERIODOS[periodo]
+
     try:
-        stats = agente.obtener_estadisticas()
+        resumen = db.obtener_resumen_metricas(dias=dias, incluir_test=incluir_test)
+        stats = agente.obtener_estadisticas(dias=dias, incluir_test=incluir_test)
+        serie = db.obtener_serie_temporal_agentes(dias=dias, incluir_test=incluir_test)
+        origenes = db.contar_origenes_metricas()
     except Exception as e:
         st.error(f"Error cargando métricas: {e}")
         return
 
-    # Tarjetas por agente
-    agentes_info = [
-        ("orquestador", "Orquestador", "cpu", "Coordina y enruta"),
-        ("investigador", "Investigador", "search", "Investiga leads/mercado"),
-        ("director_comercial", "Director Comercial", "work", "Gestiona pipeline"),
-        ("redactor", "Redactor", "edit", "Genera propuestas/emails"),
+    # Aviso de transparencia sobre datos previos sin origen etiquetado
+    if origenes.get("legado") and not incluir_test:
+        st.caption(
+            f"{_fmt_num(origenes['legado'])} ejecuciones previas al etiquetado de origen "
+            "pueden incluir pruebas. Activa «Incluir pruebas» o usa un periodo reciente "
+            "para una lectura más limpia."
+        )
+
+    # --- Resumen global ---
+    with st.container():
+        c1, c2, c3, c4, c5 = st.columns(5, gap="small")
+        c1.metric("Ejecuciones", _fmt_num(resumen["total_ejecuciones"]))
+        c2.metric("Latencia prom.", _fmt_ms(resumen["latencia_promedio_ms"]))
+        c3.metric("P95", _fmt_ms(resumen["latencia_p95_ms"]))
+        c4.metric("Tokens", _fmt_num(resumen["total_tokens"]))
+        c5.metric("Éxito", _fmt_pct(resumen["tasa_exito"], resumen["total_ejecuciones"]))
+
+    if not resumen["total_ejecuciones"]:
+        st.info("Sin ejecuciones registradas en este periodo.")
+        return
+
+    # --- Tarjetas por agente (grid 2x2 ecuánime) ---
+    cards = [
+        _tarjeta_agente(titulo, desc, stats.get(key, {}))
+        for key, titulo, desc in AGENTES_INFO
     ]
-
-    cards = []
-    for key, titulo, icono_name, desc in agentes_info:
-        s = stats.get(key, {})
-
-        ejecuciones = s.get("total_ejecuciones", 0)
-        lat = s.get("latencia_promedio_ms", 0)
-        lat_str = f"{lat:.0f} ms" if lat > 0 else "—"
-        tasa = s.get("tasa_exito", 0) * 100
-        tasa_str = f"{tasa:.1f}%" if ejecuciones else "—"
-        total_tokens = s.get("total_tokens_entrada", 0) + s.get("total_tokens_salida", 0)
-        tokens_html = (
-            f'<div style="font-size:0.75rem;color:#6b7280;margin-top:10px;">Tokens: {total_tokens:,}</div>'
-            if total_tokens
-            else ""
-        )
-
-        # Un solo div raiz por markdown (los divs abiertos/cerrados en markdowns
-        # separados quedan como contenedores sueltos -> franjas vacias).
-        cards.append(
-            '<div style="background:#121826;border:1px solid #2a3446;border-radius:6px;'
-            'padding:16px 16px 14px 16px;height:100%;box-sizing:border-box;">'
-            f'<div style="font-weight:700;font-size:0.9375rem;color:#e8eaf2;">{titulo}</div>'
-            f'<div style="font-size:0.75rem;color:#a5a9b8;margin-bottom:12px;">{desc}</div>'
-            '<div style="display:flex;gap:24px;">'
-            '<div>'
-            '<div style="font-size:0.6875rem;color:#6b7280;">Ejecuciones</div>'
-            f'<div style="font-size:1.25rem;font-weight:600;color:#e8eaf2;">{ejecuciones}</div>'
-            '</div>'
-            '<div>'
-            '<div style="font-size:0.6875rem;color:#6b7280;">Latencia Avg</div>'
-            f'<div style="font-size:1.25rem;font-weight:600;color:#e8eaf2;">{lat_str}</div>'
-            '</div>'
-            '<div>'
-            '<div style="font-size:0.6875rem;color:#6b7280;">Tasa Éxito</div>'
-            f'<div style="font-size:1.25rem;font-weight:600;color:#e8eaf2;">{tasa_str}</div>'
-            '</div>'
-            '</div>'
-            f'{tokens_html}'
-            '</div>'
-        )
-
-    # Cuadricula 2x2: celdas de tamano igual (1fr) independiente del contenido;
-    # cada tarjeta llena su celda (height:100%) y el contenido se adapta a ella.
     grid = (
         '<div style="display:grid;grid-template-columns:repeat(2,1fr);'
         'grid-template-rows:repeat(2,1fr);gap:12px;align-items:stretch;">'
@@ -84,3 +154,55 @@ def render_metricas_agentes(agente: CAVAAgent):
         + "</div>"
     )
     st.markdown(grid, unsafe_allow_html=True)
+
+    # --- Serie temporal ---
+    st.markdown(
+        '<div style="font-size:0.75rem;font-weight:600;color:#9ca3af;'
+        'letter-spacing:0.05em;margin-top:1rem;">Ejecuciones por día</div>',
+        unsafe_allow_html=True,
+    )
+    if serie:
+        df = pd.DataFrame(serie)
+        df["dia"] = pd.to_datetime(df["dia"])
+        pivot = (
+            df.pivot_table(index="dia", columns="agente", values="ejecuciones",
+                           aggfunc="sum")
+            .fillna(0)
+            .sort_index()
+        )
+        st.bar_chart(pivot, height=240)
+    else:
+        st.caption("Sin datos para graficar en este periodo.")
+
+    # --- Tabla comparativa ---
+    activos = len([k for k in stats if stats[k].get("total_ejecuciones")])
+    st.markdown(
+        f'<div style="font-size:0.75rem;font-weight:600;color:#9ca3af;'
+        f'letter-spacing:0.05em;margin-top:1rem;">'
+        f'Detalle por agente — {activos} de {len(AGENTES_INFO)} agentes con actividad</div>',
+        unsafe_allow_html=True,
+    )
+    filas = []
+    for key, titulo, _ in AGENTES_INFO:
+        s = stats.get(key, {})
+        if not s.get("total_ejecuciones"):
+            continue
+        filas.append({
+            "Agente": titulo,
+            "Ejecuciones": s["total_ejecuciones"],
+            "Latencia prom.": _fmt_ms(s["latencia_promedio_ms"]),
+            "P95": _fmt_ms(s["latencia_p95_ms"]),
+            "Éxito": _fmt_pct(s["tasa_exito"], s["total_ejecuciones"]),
+            "Errores": s["total_errores"],
+            "Tokens": _fmt_num(s["total_tokens_entrada"] + s["total_tokens_salida"]),
+        })
+    if filas:
+        st.dataframe(filas, hide_index=True, width="stretch")
+    else:
+        st.caption("Ningún agente con actividad en este periodo.")
+
+    st.caption(
+        "Histórico persistido en DuckDB (`memoria_episodica`); se conserva entre "
+        "reinicios del servidor. Las métricas de este periodo excluyen pruebas "
+        "salvo que actives «Incluir pruebas»."
+    )

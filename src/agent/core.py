@@ -143,6 +143,11 @@ class AgentState:
     tokens_entrada_ultimo: int = 0
     tokens_salida_ultimo: int = 0
     latencia_ultimo_ms: int = 0
+    # Acumulados del turno completo (puede haber varias llamadas LLM)
+    tokens_entrada_turno: int = 0
+    tokens_salida_turno: int = 0
+    llamadas_llm_turno: int = 0
+    origen: str = "api"  # 'chat' | 'test' | 'api'
 
     # Observabilidad y trazabilidad (OpenTelemetry + OpenInference)
     session_id: str = ""
@@ -751,6 +756,9 @@ class CAVAAgent:
             state.tokens_entrada_ultimo = tokens_ent
             state.tokens_salida_ultimo = tokens_sal
             state.latencia_ultimo_ms = lat_ms
+            state.tokens_entrada_turno += tokens_ent
+            state.tokens_salida_turno += tokens_sal
+            state.llamadas_llm_turno += 1
             return {"texto": respuesta.content}
         except Exception as e:
             return {"error": f"No se pudo generar respuesta conversacional: {e}"}
@@ -853,6 +861,9 @@ class CAVAAgent:
         state.tokens_entrada_ultimo = tokens_ent
         state.tokens_salida_ultimo = tokens_sal
         state.latencia_ultimo_ms = lat_ms
+        state.tokens_entrada_turno += tokens_ent
+        state.tokens_salida_turno += tokens_sal
+        state.llamadas_llm_turno += 1
 
         # Actualizar estado
         state.historial_mensajes.append(HumanMessage(content=state.mensaje_usuario))
@@ -1029,6 +1040,9 @@ HERRAMIENTAS:
         state.tokens_entrada_ultimo = tokens_ent
         state.tokens_salida_ultimo = tokens_sal
         state.latencia_ultimo_ms = lat_ms
+        state.tokens_entrada_turno += tokens_ent
+        state.tokens_salida_turno += tokens_sal
+        state.llamadas_llm_turno += 1
 
         # Parsear decisiones (simplificado)
         self._parsear_decisiones_director(respuesta.content, state)
@@ -1146,18 +1160,24 @@ HERRAMIENTAS:
         )
 
         # Registrar en memoria episódica
+        # Latencia del turno completo (no solo la última llamada LLM) y tokens
+        # acumulados de todas las llamadas del turno.
+        llm_agente = self.llms.get(state.agente_activo) or self.llms.get("orquestador")
+        modelo_usado = getattr(llm_agente, "model_name", None) or getattr(llm_agente, "model", "mock")
         self.db.registrar_memoria_episodica(
             agente=state.agente_activo,
             tarea=state.mensaje_usuario or "procesamiento_interno",
             entrada=entrada_serializable,
             salida=salida_serializable,
             herramientas_usadas=list(state.resultados_tools.keys()),
-            tokens_entrada=state.tokens_entrada_ultimo,
-            tokens_salida=state.tokens_salida_ultimo,
-            latencia_ms=state.latencia_ultimo_ms,
-            modelo_usado=self.llms[state.agente_activo].model_name,
+            tokens_entrada=state.tokens_entrada_turno or state.tokens_entrada_ultimo,
+            tokens_salida=state.tokens_salida_turno or state.tokens_salida_ultimo,
+            latencia_ms=int(duracion_turno_ms or state.latencia_ultimo_ms),
+            modelo_usado=modelo_usado,
             exito=state.error is None,
-            error_mensaje=state.error
+            error_mensaje=state.error,
+            origen=state.origen,
+            trace_id=state.trace_id,
         )
 
         # Actualizar memoria corta
@@ -1420,8 +1440,13 @@ REGLAS:
         }
         return respuestas_default.get(agente, "Procesado correctamente. ¿En qué más puedo ayudarte?")
 
-    def procesar_mensaje(self, mensaje: str, lead_id: int = None, oportunidad_id: int = None) -> Dict:
-        """Procesar mensaje del usuario y retornar respuesta."""
+    def procesar_mensaje(self, mensaje: str, lead_id: int = None, oportunidad_id: int = None,
+                        origen: str = "api") -> Dict:
+        """Procesar mensaje del usuario y retornar respuesta.
+
+        `origen` etiqueta la ejecución para las métricas históricas:
+        'chat' (usuario real), 'test' (suites) o 'api' (programático).
+        """
         # Reiniciar attrs de observabilidad por turno (trace/span padre se renuevan)
         self._trace_id_actual = ""
         self._span_id_padre_actual = None
@@ -1431,7 +1456,8 @@ REGLAS:
             mensaje_usuario=mensaje,
             lead_id=lead_id,
             oportunidad_id=oportunidad_id,
-            latencia_inicio=datetime.now()
+            latencia_inicio=datetime.now(),
+            origen=origen,
         )
 
         # Ejecutar grafo con límite de recursión
@@ -1462,11 +1488,12 @@ REGLAS:
             "latencia_total_ms": latencia_total_ms,
         }
 
-    def obtener_estadisticas(self) -> Dict:
-        """Obtener estadísticas de uso de agentes."""
+    def obtener_estadisticas(self, dias: int = 7, incluir_test: bool = False,
+                             incluir_legado: bool = True) -> Dict:
+        """Obtener estadísticas históricas de uso por agente (desde DuckDB)."""
         return {
-            "investigador": self.db.obtener_estadisticas_agente("investigador"),
-            "director_comercial": self.db.obtener_estadisticas_agente("director_comercial"),
-            "redactor": self.db.obtener_estadisticas_agente("redactor"),
-            "orquestador": self.db.obtener_estadisticas_agente("orquestador"),
+            "investigador": self.db.obtener_estadisticas_agente("investigador", dias, incluir_test, incluir_legado),
+            "director_comercial": self.db.obtener_estadisticas_agente("director_comercial", dias, incluir_test, incluir_legado),
+            "redactor": self.db.obtener_estadisticas_agente("redactor", dias, incluir_test, incluir_legado),
+            "orquestador": self.db.obtener_estadisticas_agente("orquestador", dias, incluir_test, incluir_legado),
         }

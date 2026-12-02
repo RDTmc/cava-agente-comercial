@@ -9,6 +9,7 @@ env/
 
 # Base de datos local
 data/*.duckdb
+data/*.duckdb.wal
 data/*.db
 data/lance/
 

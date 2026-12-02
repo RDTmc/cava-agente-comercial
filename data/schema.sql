@@ -148,6 +148,8 @@ CREATE TABLE IF NOT EXISTS memoria_episodica (
     modelo_usado VARCHAR,
     exito BOOLEAN DEFAULT TRUE,
     error_mensaje TEXT,
+    origen VARCHAR DEFAULT 'api',  -- 'chat' | 'test' | 'api' | 'legado'
+    trace_id VARCHAR,              -- enlace con logs/agente.log
     fecha_ejecucion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
