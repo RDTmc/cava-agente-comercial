@@ -36,6 +36,14 @@ class TestCAVAAgentE2E:
         assert result["agente_activo"] == "director_comercial"
         assert "director_comercial" in result["tools_usadas"]
 
+    def test_ficha_empresa_por_id(self, agent):
+        """Regresión #7: 'ficha de la empresa id 30' debe resolver por ID."""
+        result = agent.procesar_mensaje("Consulta la ficha de la empresa id 30", origen="test")
+        assert "respuesta" in result
+        assert "consultar_lead" in result["tools_usadas"]
+        assert "No se especificó" not in result["respuesta"]
+        assert "Bruma" in result["respuesta"]
+
     def test_generar_propuesta(self, agent):
         """Test generación de propuesta."""
         result = agent.procesar_mensaje("Genera propuesta para oportunidad 1", oportunidad_id=1, origen="test")

@@ -7,7 +7,7 @@ Alcance: verificación end-to-end propia (20 preguntas con LLM real), AppTest de
 
 | Pantalla | Problemas detectados | Corregidos | Pendientes |
 | --- | --- | --- | --- |
-| Chat | 11 | 11 | 0 |
+| Chat | 12 | 12 | 0 |
 | Dashboard | 2 | 2 | 0 |
 | Métricas | 1 | 1 | 0 |
 | CRM | 2 | 2 | 0 |
@@ -15,7 +15,8 @@ Alcance: verificación end-to-end propia (20 preguntas con LLM real), AppTest de
 | Datos / infraestructura | 2 | 2 | 0 (recomendación) |
 
 Estado final: **18 PASA + 2 BLOQUEADOS correctos, 0 fallos** en el E2E de 20 preguntas;
-**56/56 tests**; **4/4 pantallas sin excepciones** en AppTest.
+**61/61 tests**; **4/4 pantallas sin excepciones** en AppTest.
+Batería completa con respuestas: `docs/bateria_evaluacion_libre.md`.
 Latencia: **p95 10.7 s → 4.2 s**, máximo **27.0 s → 4.2 s** (ver `docs/latencia_optimizacion.md`).
 
 ---
@@ -86,6 +87,12 @@ Latencia: **p95 10.7 s → 4.2 s**, máximo **27.0 s → 4.2 s** (ver `docs/late
 - **Causa:** modelo lento de alta varianza + `max_tokens`/timeout globales sin fallback.
 - **Corrección:** modelo rápido por rol, timeouts por rol, fallback acotado y guardia de respuesta vacía. Ver `docs/latencia_optimizacion.md`.
 - **Estado:** corregido (27 s → 1.46 s; p95 10.7 s → 4.2 s).
+
+### 1.12 "Ficha de la empresa id 30" no encontraba la empresa
+- **Síntoma:** respondía "No pude encontrar la ficha: No se especificó lead_id, empresa_id…".
+- **Causa:** el plan priorizaba `_extraer_nombre_empresa`, que devolvía `"la empresa id 30"` como nombre y descartaba el ID.
+- **Corrección:** en `core.py` se extrae primero el ID (`_extraer_id_empresa`) y se llama `consultar_lead(empresa_id=30)`; el nombre queda como alternativa. Corregido en ambos caminos de planificación.
+- **Estado:** corregido (devuelve la ficha de Bruma en ~44 ms). Detectado al documentar `docs/bateria_evaluacion_libre.md`.
 
 ---
 

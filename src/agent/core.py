@@ -451,8 +451,21 @@ class CAVAAgent:
             elif state.oportunidad_id:
                 state.plan_actual = self.planner.crear_plan_investigacion_lead(state.oportunidad_id).pasos
             else:
-                nombre_empresa = self._extraer_nombre_empresa(state.mensaje_usuario)
-                if nombre_empresa:
+                # Prioridad: un ID explícito ("empresa id 30") es más fiable que
+                # el nombre extraído, que puede quedar como "la empresa id 30".
+                empresa_id = self._extraer_id_empresa(state.mensaje_usuario)
+                nombre_empresa = (None if empresa_id
+                                  else self._extraer_nombre_empresa(state.mensaje_usuario))
+                if empresa_id:
+                    state.plan_actual = [PlanStep(
+                        tipo=TipoPaso.HERRAMIENTA,
+                        herramienta="consultar_lead",
+                        agente="investigador",
+                        descripcion=f"Consultar ficha de la empresa id {empresa_id} en el CRM",
+                        argumentos={"empresa_id": empresa_id},
+                        prioridad=PrioridadPaso.ALTA
+                    )]
+                elif nombre_empresa:
                     # Hay empresa mencionada: consultar su ficha en el CRM por nombre
                     state.plan_actual = [PlanStep(
                         tipo=TipoPaso.HERRAMIENTA,
@@ -944,8 +957,19 @@ class CAVAAgent:
             elif state.oportunidad_id:
                 state.plan_actual = self.planner.crear_plan_investigacion_lead(state.oportunidad_id).pasos
             else:
-                nombre_empresa = self._extraer_nombre_empresa(respuesta)
-                if nombre_empresa:
+                empresa_id = self._extraer_id_empresa(respuesta)
+                nombre_empresa = (None if empresa_id
+                                  else self._extraer_nombre_empresa(respuesta))
+                if empresa_id:
+                    state.plan_actual = [PlanStep(
+                        tipo=TipoPaso.HERRAMIENTA,
+                        herramienta="consultar_lead",
+                        agente="investigador",
+                        descripcion=f"Consultar ficha de la empresa id {empresa_id} en el CRM",
+                        argumentos={"empresa_id": empresa_id},
+                        prioridad=PrioridadPaso.ALTA
+                    )]
+                elif nombre_empresa:
                     state.plan_actual = [PlanStep(
                         tipo=TipoPaso.HERRAMIENTA,
                         herramienta="consultar_lead",
