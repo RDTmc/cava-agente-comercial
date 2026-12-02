@@ -420,7 +420,32 @@ class Planner:
                 confianza=0.85
             )
 
-        # Regla 0.5: Ficha/estado de empresa — consultar estado de un lead/empresa específico
+        # Regla 0.5: Consulta de conocimiento (proceso/SOP/política/cronograma) sin
+        # acción de redacción. Evita que "propuesta"/"seguimiento" secuestren la
+        # ruta hacia redactor/director cuando en realidad se pregunta un dato.
+        es_pregunta_proceso = any(p in msg for p in [
+            "cronograma", "sop", "proceso", "política", "politica",
+            "qué incluye", "que incluye", "debe incluir", "cómo funciona",
+            "como funciona", "cuánto dura", "cuanto dura", "qué pasos",
+            "que pasos", "qué dice la", "que dice la", "según el", "segun el",
+            "qué caso", "que caso", "caso de estudio", "rango de",
+            "qué diferenciador", "que diferenciador", "qué resultado",
+            "que resultado", "qué ventaja", "que ventaja",
+        ])
+        accion_redaccion = any(p in msg for p in [
+            "genera", "generar", "redacta", "redactar", "crea", "crear",
+            "escribe", "escribir", "prepara", "preparar", "hazme", "borrador",
+            "plantilla", "email", "correo",
+        ])
+        refiere_oportunidad = bool(re.search(r"oportunidad\s*\d+|\bopp\s*#?\s*\d+", msg))
+        if es_pregunta_proceso and not accion_redaccion and not refiere_oportunidad:
+            return DecisionAgente(
+                agente="orquestador",
+                razon="Consulta de conocimiento (proceso/SOP/política) sin acción de redacción",
+                confianza=0.8
+            )
+
+        # Regla 0.5b: Ficha/estado de empresa — consultar estado de un lead/empresa específico
         # "Abre la ficha de X", "en qué etapa está X", "dime el estado de X", "cómo está X"
         # Se exige contexto de CRM para no confundir saludos ni consultas del sistema.
         palabras_ficha = ["ficha", "expediente"]

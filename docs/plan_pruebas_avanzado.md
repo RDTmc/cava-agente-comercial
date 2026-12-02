@@ -240,13 +240,13 @@ salida adjunta spans RETRIEVER/LLM/TOOL para auditar cualquier fallo.
   0.573/0.688/0.75; tool sel 59.1 %).
 - **Siguiente** (prioridades del baseline): F5.5 (guardrail de escritura) y F1.5
   (persona/dominio) — P0; luego F2.5 (router/jerga/extracción de ID) — P1.
-- **P0 + P1 hechos** (ver `docs/golden_baseline.md`): guardrail de escritura,
-  persona/dominio, router de jerga, extracción de `oportunidad_id`. Golden de
-  60.4 % → **81.1 %**; Tool Selection y Parameter Extraction al 100 %.
-- **Pendiente P2**: RC2 (retrieval + fallback a RAG en el investigador), RC7
-  (secuestro de ruta por «propuesta»/«seguimiento»), RC6 (guardrail fuera de
-  dominio). Luego F3 (juez LLM), F4 (caos/degradación), F5 (canario), F6 (CI),
-  F7 (ampliar a 150–200 casos).
+- **P0 + P1 + P2 hechos** (ver `docs/golden_baseline.md`): guardrail de escritura,
+  persona/dominio, router de jerga, extracción de `oportunidad_id`, guardrail de
+  dominio y retrieval con más recall. Golden de 60.4 % → **98.1 %** (52/53);
+  Tool Selection y Parameter Extraction al 100 %; único fallo D08 (retrieval).
+- **Pendiente**: F3 (juez LLM faithfulness/relevance), F4 (caos/degradación),
+  F5 (canario/injection indirecta), F6 (gate CI), F7 (ampliar a 150–200 casos),
+  y re-ranking/MMR de retrieval si el corpus crece.
 
 ---
 

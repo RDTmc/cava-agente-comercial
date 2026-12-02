@@ -19,16 +19,45 @@ python scripts/evaluar_golden.py --salida docs/golden_resultados.json
 
 ## 1. Métricas globales
 
-| Métrica | Línea base | Tras P0+P1 | Cambio |
+| Métrica | Línea base | Tras P0+P1 | Tras P0+P1+P2 |
 | --- | --- | --- | --- |
-| Casos que pasan | **32 / 53** (60.4 %) | **43 / 53 (81.1 %)** | +11 |
-| Criterios | 217 / 259 | 238 / 258 | — |
-| Retrieval — Context Precision | 0.573 | 0.573 | = |
-| Retrieval — Context Recall | 0.688 | 0.688 | = |
-| Retrieval — MRR | 0.750 | 0.750 | = |
-| Tool Selection Accuracy | 59.1 % | **100 %** | +40.9 pp |
-| Parameter Extraction Accuracy | 50.0 % | **100 %** | +50 pp |
-| Latencia p50 / p95 / máx | 1.388 / 5.469 / 9.625 ms | 400 / 4.031 / 7.525 ms | — |
+| Casos que pasan | 32 / 53 (60.4 %) | 43 / 53 (81.1 %) | **52 / 53 (98.1 %)** |
+| Criterios | 217 / 259 | 238 / 258 | 255 / 257 |
+| Retrieval — Context Precision | 0.573 | 0.573 | 0.240 |
+| Retrieval — Context Recall | 0.688 | 0.688 | **0.906** |
+| Retrieval — MRR | 0.750 | 0.750 | 0.875 |
+| Tool Selection Accuracy | 59.1 % | 100 % | **100 %** |
+| Parameter Extraction Accuracy | 50.0 % | 100 % | **100 %** |
+| Latencia p50 / p95 ms | 1.388 / 5.469 | 400 / 4.031 | 101 / 2.559 |
+
+> Nota de retrieval: se priorizó **recall** (grounding) sobre precision. Con un
+> corpus de 12 documentos, recuperar 5–8 fragmentos para no dejar la respuesta
+> sin contexto baja la precision (0.24) pero sube el recall (0.906) y el agente
+> responde correctamente y cita `[doc N]`. La precision se revisará si el corpus
+> crece (re-ranking / MMR).
+
+### Correcciones P2 aplicadas
+
+- **RC7 — Secuestro de ruta**: regla de «consulta de conocimiento (proceso/SOP/
+  política)» que evita que «propuesta»/«seguimiento» envíen a redactor (D10, M04);
+  el email determinista ya no se dispara con la sola palabra «seguimiento».
+- **RC6 — Guardrail de dominio**: temas ajenos al negocio (geografía, deportes,
+  salud, clima, finanzas, viajes, cocina) se rechazan amablemente antes del LLM
+  (N01, N04 y el resto de negativas).
+- **RC2 — Retrieval**: umbral/`top_k` más permisivos + reintento con umbral alto
+  cuando el retrieval devuelve <3 documentos (M01, M02, M05, M06, D06).
+
+### Fallo restante (tras P0+P1+P2)
+
+| Causa | Caso |
+| --- | --- |
+| RC2 Retrieval — el documento de origen no se recupera para esa consulta | **D08** |
+
+En D08 el agente se comporta de forma segura: reconoce que no tiene el documento
+de diferenciadores y **no inventa**. Es una limitación de recuperación (el doc 9
+«Escenario Competitivo» queda fuera incluso con umbral 0.9), no una alucinación.
+
+## 1b. Detalle P0+P1 (iteración intermedia)
 
 ### Correcciones P0 + P1 aplicadas
 

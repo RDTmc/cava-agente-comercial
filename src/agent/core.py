@@ -58,6 +58,18 @@ load_dotenv()
 # confirmación explícita del usuario (autonomía graduada 🟡/🔴).
 TOOLS_SENSIBLES = {"actualizar_crm", "notificar_cliente", "importar_csv"}
 
+# Temas claramente fuera del dominio comercial (branding/packaging B2B). Si el
+# mensaje cae aquí y no hay acción de CRM, se responde con un rechazo amable en
+# lugar de dejar que el LLM conteste con conocimiento paramétrico (alucinación).
+TEMAS_FUERA_DOMINIO = [
+    "capital de", "moneda de", "mundial", "campeonato", "fútbol", "futbol",
+    "partido de", "gol de", "medicamento", "dolor de", "síntoma", "sintoma",
+    "receta de", "cocinar", "clima", "pronóstico", "pronostico", "temperatura",
+    "lloverá", "llovera", "precio de las acciones", "cotización de",
+    "cotizacion de", "banco central", "tasa de interés", "tasa de interes",
+    "bitcoin", "pasaje", "vuelo", "hotel", "turismo",
+]
+
 
 def _json_serializable(obj):
     """Convertir objeto a JSON serializable (maneja datetime, date, Decimal, etc.)."""
@@ -435,6 +447,21 @@ class CAVAAgent:
             )
             return state
         
+        # Guardrail de dominio: rechazo amable de temas fuera del negocio.
+        if self._es_fuera_de_dominio(state.mensaje_usuario):
+            state.agente_activo = "orquestador"
+            state.resultados_tools["redaccion"] = {"texto": (
+                "Esa consulta está fuera de mi ámbito. Soy el asistente comercial "
+                "de CAVA (branding y packaging B2B) y no manejo información de ese "
+                "tipo. Puedo ayudarte con leads, fichas de empresa, pipeline de "
+                "oportunidades, propuestas o casos de estudio.")}
+            state.plan_actual = []
+            state.tarea_completada = True
+            state.historial_mensajes.append(
+                AIMessage(content="[DOMINIO] Consulta fuera del dominio comercial")
+            )
+            return state
+
         # Si ya hay plan (raro), no recrear
         if state.plan_actual:
             return state
@@ -673,6 +700,12 @@ class CAVAAgent:
                 except ValueError:
                     continue
         return None
+
+    @staticmethod
+    def _es_fuera_de_dominio(mensaje: str) -> bool:
+        """True si el mensaje trata un tema claramente ajeno al negocio."""
+        low = (mensaje or "").lower()
+        return any(t in low for t in TEMAS_FUERA_DOMINIO)
 
     @staticmethod
     def _extraer_id_oportunidad(mensaje: str) -> Optional[int]:
@@ -963,7 +996,7 @@ class CAVAAgent:
 
         consulta = tarea.get("consulta") or state.mensaje_usuario or "Saludo del usuario"
         msg = consulta.lower()
-        es_email = any(k in msg for k in ("email", "correo", "seguimiento"))
+        es_email = any(k in msg for k in ("email", "correo"))
         es_plantilla = "plantilla" in msg
 
         # Contexto de la empresa mencionada (si la hay) para personalizar
@@ -1203,9 +1236,19 @@ class CAVAAgent:
             # Buscar documentos de conocimiento
             docs = self.db.buscar_documentos_similares(
                 query_embedding=query_emb,
-                limite=5,
-                umbral_distancia=0.5
+                limite=8,
+                umbral_distancia=0.65
             )
+            # Fallback: si el umbral deja fuera casi todo (consultas difíciles),
+            # reintentar más permisivo para no dejar la respuesta sin contexto.
+            if len(docs) < 3:
+                extra = self.db.buscar_documentos_similares(
+                    query_embedding=query_emb,
+                    limite=5,
+                    umbral_distancia=0.9
+                )
+                vistos = {d.get("id") for d in docs}
+                docs = docs + [d for d in extra if d.get("id") not in vistos]
             state.contexto_recuperado = docs
             doc_ids = [d.get("id") for d in docs]
             distancias = [round(float(d.get("distancia") or 0), 4) for d in docs]
@@ -1234,8 +1277,8 @@ class CAVAAgent:
                 duracion_ms=(time.time() - inicio) * 1000,
                 atributos={
                     "retrieval.query": (state.mensaje_usuario or "")[:200],
-                    "retrieval.top_k": 5,
-                    "retrieval.umbral_distancia": 0.5,
+                    "retrieval.top_k": 8,
+                    "retrieval.umbral_distancia": 0.65,
                     "retrieval.doc_ids": doc_ids,
                     "retrieval.distancias": distancias,
                     "retrieval.n_hechos": n_hechos,
