@@ -31,9 +31,13 @@ class TestPlanner:
     def test_crear_plan_gestion_pipeline(self, planner):
         plan = planner.crear_plan_gestion_pipeline()
         assert plan.objetivo is not None
-        assert len(plan.pasos) >= 3
+        assert len(plan.pasos) >= 2
         tipos = [p.tipo.value for p in plan.pasos]
         assert "decision_comercial" in tipos
+        # El plan de gestión es read-only: no auto-incluye acciones sensibles.
+        herramientas = {p.herramienta for p in plan.pasos if p.herramienta}
+        assert not (herramientas & {"notificar_cliente", "actualizar_crm",
+                                    "importar_csv"})
 
     def test_crear_plan_propuesta_comercial(self, planner):
         plan = planner.crear_plan_propuesta_comercial(1)

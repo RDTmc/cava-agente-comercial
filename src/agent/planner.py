@@ -174,24 +174,9 @@ class Planner:
             depende_de=[plan.pasos[0].id]
         ))
 
-        # Paso 3: Generar acciones de seguimiento
-        plan.agregar_paso(PlanStep(
-            tipo=TipoPaso.HERRAMIENTA,
-            herramienta="notificar_cliente",
-            agente="director_comercial",
-            descripcion="Enviar seguimientos automáticos (Green) y proponer acciones (Yellow)",
-            prioridad=PrioridadPaso.ALTA,
-            depende_de=[plan.pasos[1].id]
-        ))
-
-        # Paso 4: Actualizar CRM con decisiones
-        plan.agregar_paso(PlanStep(
-            tipo=TipoPaso.ACTUALIZACION_CRM,
-            agente="director_comercial",
-            descripcion="Registrar cambios de etapa, notas, próximas acciones",
-            prioridad=PrioridadPaso.MEDIA,
-            depende_de=[plan.pasos[2].id]
-        ))
+        # Nota: el plan de gestión es READ-ONLY. Las acciones sensibles
+        # (notificar_cliente, actualizar_crm) NO se incluyen aquí: se activan
+        # solo si el usuario las pide explícitamente y pasan por confirmación.
 
         return plan
 
@@ -219,31 +204,23 @@ class Planner:
         ))
 
         plan.agregar_paso(PlanStep(
+            tipo=TipoPaso.HERRAMIENTA,
+            herramienta="validar_politica",
+            agente="redactor",
+            descripcion="Validar propuesta contra políticas (descuentos, alcance, términos)",
+            argumentos={"tipo_validacion": "propuesta",
+                        "datos": {"oportunidad_id": oportunidad_id}},
+            prioridad=PrioridadPaso.ALTA,
+            depende_de=[plan.pasos[0].id]
+        ))
+
+        plan.agregar_paso(PlanStep(
             tipo=TipoPaso.REDACCION,
             agente="redactor",
             descripcion="Generar propuesta desde plantilla con variables personalizadas",
             argumentos={"oportunidad_id": oportunidad_id, "plantilla": "propuesta_branding"},
             prioridad=PrioridadPaso.CRITICA,
             depende_de=[plan.pasos[0].id, plan.pasos[1].id]
-        ))
-
-        plan.agregar_paso(PlanStep(
-            tipo=TipoPaso.HERRAMIENTA,
-            herramienta="validar_politica",
-            agente="director_comercial",
-            descripcion="Validar propuesta contra políticas (descuentos, alcance, términos)",
-            argumentos={"oportunidad_id": oportunidad_id},
-            prioridad=PrioridadPaso.ALTA,
-            depende_de=[plan.pasos[2].id]
-        ))
-
-        plan.agregar_paso(PlanStep(
-            tipo=TipoPaso.NOTIFICACION,
-            agente="director_comercial",
-            descripcion="Enviar propuesta a cliente (requiere aprobación humana - Yellow)",
-            argumentos={"oportunidad_id": oportunidad_id, "canal": "email"},
-            prioridad=PrioridadPaso.ALTA,
-            depende_de=[plan.pasos[3].id]
         ))
 
         return plan
@@ -383,15 +360,64 @@ class Planner:
         contexto = contexto or {}
         msg = re.sub(r'\s+', ' ', mensaje.lower().strip())
 
-        # Regla 0: Importar CSV — detectar cuando el usuario quiere importar datos CSV
-        palabras_importar = [
-            "importar", "csv", "cargar datos",
-        ]
-        if any(p in msg for p in palabras_importar):
+        # Normalizar jerga/abreviaturas frecuentes (word-boundary para no tocar
+        # palabras completas como "propuesta").
+        msg = re.sub(r"\bpropu\b", "propuesta", msg)
+        msg = re.sub(r"\bopps\b", "oportunidades", msg)
+        msg = re.sub(r"\bopp\b", "oportunidad", msg)
+        msg = re.sub(r"\bpipe\b", "pipeline", msg)
+        msg = re.sub(r"\bdire\b", "director", msg)
+        msg = re.sub(r"\bmail\b", "email", msg)
+
+        # Regla 0: Exportar CSV — no confundir "exporta ... csv" con importar.
+        if ("csv" in msg and any(p in msg for p in
+                ["exportar", "exporta", "descargar", "descarga", "generar csv"])):
+            return DecisionAgente(
+                agente="exportador_csv",
+                razon="Mensaje requiere exportar datos a CSV",
+                confianza=0.95
+            )
+
+        # Regla 0.1: Importar CSV — solo si el usuario quiere IMPORTAR/cargar datos.
+        # Exigir verbo de carga: "csv" aislado no basta (p. ej. "exporta las
+        # empresas a un CSV" no debe disparar una importación).
+        quiere_importar = any(p in msg for p in
+                              ["importar", "importa", "cargar datos", "subir",
+                               "carga este", "carga el"])
+        menciona_origen = any(p in msg for p in
+                              ["csv", "datos", "planilla", "excel", "archivo"])
+        if quiere_importar and menciona_origen:
             return DecisionAgente(
                 agente="importador_csv",
                 razon="Mensaje requiere importar datos CSV al CRM",
                 confianza=0.95
+            )
+
+        # Regla 0.2: Validación de políticas comerciales
+        if (any(p in msg for p in ["valida", "validar", "validación", "validacion"])
+                and any(p in msg for p in ["polic", "descuento", "términos",
+                                           "terminos", "alcance", "contrato"])):
+            return DecisionAgente(
+                agente="validador",
+                razon="Mensaje requiere validar una política comercial",
+                confianza=0.85
+            )
+
+        # Regla 0.3: Calcular score/calificación de un lead
+        if "score" in msg or "puntaje" in msg or "califica" in msg:
+            return DecisionAgente(
+                agente="investigador",
+                razon="Mensaje requiere calcular el score del lead (BANT)",
+                confianza=0.85
+            )
+
+        # Regla 0.4: Persona de contacto de una empresa ("quién es el director de X")
+        if re.search(r"(?:quien|quién)\s+es\s+(?:el|la)?\s*"
+                     r"(?:director|dire|contacto|gerente|fundador)", msg):
+            return DecisionAgente(
+                agente="investigador",
+                razon="Mensaje requiere identificar un contacto de la empresa",
+                confianza=0.85
             )
 
         # Regla 0.5: Ficha/estado de empresa — consultar estado de un lead/empresa específico

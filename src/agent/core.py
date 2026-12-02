@@ -54,6 +54,10 @@ from src.tools import (
 
 load_dotenv()
 
+# Herramientas que modifican el CRM o envían comunicaciones: no se ejecutan sin
+# confirmación explícita del usuario (autonomía graduada 🟡/🔴).
+TOOLS_SENSIBLES = {"actualizar_crm", "notificar_cliente", "importar_csv"}
+
 
 def _json_serializable(obj):
     """Convertir objeto a JSON serializable (maneja datetime, date, Decimal, etc.)."""
@@ -123,6 +127,7 @@ class AgentState:
     historial_mensajes: List[BaseMessage] = field(default_factory=list)
     contexto_recuperado: List[Dict] = field(default_factory=list)
     hechos_relevantes: List[Dict] = field(default_factory=list)
+    recuperacion_error: Optional[str] = None
 
     # Planificación
     plan_actual: List[PlanStep] = field(default_factory=list)
@@ -388,7 +393,7 @@ class CAVAAgent:
         if not state.trace_id:
             state.trace_id = generar_trace_id()
             self._obs_collector.registrar_trace(state.trace_id)
-        state.span_id_actual = generar_span_id()
+        state.span_id_actual = state.span_id_actual or generar_span_id()
         state.parent_span_id = None
         # Guardar en attrs de instancia para que _invocar_con_reintentos los lea
         self._trace_id_actual = state.trace_id
@@ -445,8 +450,63 @@ class CAVAAgent:
         razon = decision.razon
         
         # Construir plan según el agente decidido
-        if agente == "investigador":
-            if state.lead_id:
+        if agente == "validador":
+            tipo_validacion = "propuesta"
+            for tv in ["descuento", "alcance", "terminos", "términos",
+                       "contrato", "propuesta"]:
+                if tv in (state.mensaje_usuario or "").lower():
+                    tipo_validacion = "terminos" if tv == "términos" else tv
+                    break
+            state.plan_actual = [PlanStep(
+                tipo=TipoPaso.HERRAMIENTA,
+                herramienta="validar_politica",
+                agente="director_comercial",
+                descripcion=f"Validar política comercial: {tipo_validacion}",
+                argumentos={"tipo_validacion": tipo_validacion, "datos": {}},
+                prioridad=PrioridadPaso.ALTA
+            )]
+        elif agente == "investigador":
+            msg_low = (state.mensaje_usuario or "").lower()
+            if any(k in msg_low for k in ("score", "puntaje", "califica")):
+                empresa_id = self._extraer_id_empresa(state.mensaje_usuario)
+                if not empresa_id:
+                    nombre = self._extraer_nombre_empresa(state.mensaje_usuario)
+                    if nombre:
+                        try:
+                            lead = consultar_lead.func(self.db, nombre_empresa=nombre)
+                            if isinstance(lead, dict):
+                                empresa_id = ((lead.get("empresa") or {}).get("id")
+                                              or lead.get("id"))
+                        except Exception:
+                            empresa_id = None
+                if empresa_id:
+                    state.plan_actual = [
+                        PlanStep(
+                            tipo=TipoPaso.HERRAMIENTA,
+                            herramienta="consultar_lead",
+                            agente="investigador",
+                            descripcion=f"Consultar ficha (empresa {empresa_id})",
+                            argumentos={"empresa_id": empresa_id},
+                            prioridad=PrioridadPaso.ALTA
+                        ),
+                        PlanStep(
+                            tipo=TipoPaso.HERRAMIENTA,
+                            herramienta="calcular_score_lead",
+                            agente="investigador",
+                            descripcion=f"Calcular score del lead (empresa {empresa_id})",
+                            argumentos={"empresa_id": empresa_id},
+                            prioridad=PrioridadPaso.ALTA
+                        ),
+                    ]
+                else:
+                    state.plan_actual = [PlanStep(
+                        tipo=TipoPaso.INVESTIGACION,
+                        agente="investigador",
+                        descripcion=f"Investigar: {state.mensaje_usuario}",
+                        argumentos={"consulta": state.mensaje_usuario},
+                        prioridad=PrioridadPaso.ALTA
+                    )]
+            elif state.lead_id:
                 state.plan_actual = self.planner.crear_plan_investigacion_lead(state.lead_id).pasos
             elif state.oportunidad_id:
                 state.plan_actual = self.planner.crear_plan_investigacion_lead(state.oportunidad_id).pasos
@@ -485,8 +545,10 @@ class CAVAAgent:
                         prioridad=PrioridadPaso.ALTA
                     )]
         elif agente == "redactor":
-            if state.oportunidad_id:
-                state.plan_actual = self.planner.crear_plan_propuesta_comercial(state.oportunidad_id).pasos
+            opp_id = (state.oportunidad_id
+                      or self._extraer_id_oportunidad(state.mensaje_usuario))
+            if opp_id:
+                state.plan_actual = self.planner.crear_plan_propuesta_comercial(opp_id).pasos
             else:
                 state.plan_actual = [PlanStep(
                     tipo=TipoPaso.REDACCION,
@@ -521,9 +583,23 @@ class CAVAAgent:
             state.plan_actual = [PlanStep(
                 tipo=TipoPaso.HERRAMIENTA,
                 herramienta="importar_csv",
-                agente="investigador",
+                agente="importador_csv",
                 descripcion=f"Importar datos desde CSV al CRM ({entidad})",
                 argumentos={"contenido_csv": contenido_csv, "entidad": entidad},
+                prioridad=PrioridadPaso.ALTA
+            )]
+        elif agente == "exportador_csv":
+            entidad = "empresas"
+            for ent in ["empresas", "contactos", "oportunidades", "documentos"]:
+                if ent in state.mensaje_usuario.lower():
+                    entidad = ent
+                    break
+            state.plan_actual = [PlanStep(
+                tipo=TipoPaso.HERRAMIENTA,
+                herramienta="exportar_csv",
+                agente="exportador_csv",
+                descripcion=f"Exportar {entidad} a CSV",
+                argumentos={"entidad": entidad},
                 prioridad=PrioridadPaso.ALTA
             )]
         else:
@@ -560,6 +636,9 @@ class CAVAAgent:
             r'(?:\s+y\s+|\?|$|¿|$)',
             r'(?:la\s+)?empresa\s+((?-i:[A-ZÁÉÍÓÚÑ])[\wÁÉÍÓÚÑáéíóúñ&.\- ]+?)'
             r'(?:\s+y\s+|\?|$|¿|$)',
+            r'\bscore\s+(?:de|del|para)\s+(.+?)(?:\s+y\s+|\?|$|¿|$)',
+            r'\b(?:quien|quién)\s+es\s+el\s+(?:director|dire|contacto|gerente)\s+de\s+'
+            r'(.+?)(?:\s+y\s+|\?|$|¿|$)',
         ]
         for patron in patrones:
             m = re.search(patron, mensaje, re.IGNORECASE)
@@ -585,6 +664,28 @@ class CAVAAgent:
             r'empresa\s+(\d+)\b',
             r'ficha\s+(\d+)\b',
             r'\bid\s+(\d+)\b',
+        ]
+        for patron in patrones:
+            m = re.search(patron, mensaje, re.IGNORECASE)
+            if m:
+                try:
+                    return int(m.group(1))
+                except ValueError:
+                    continue
+        return None
+
+    @staticmethod
+    def _extraer_id_oportunidad(mensaje: str) -> Optional[int]:
+        """Extraer el ID de una oportunidad mencionada en el texto.
+
+        Patrones: "oportunidad 14", "opp 14", "oportunidad #14", "propuesta 14".
+        Evita capturar porcentajes ("descuento del 30%").
+        """
+        import re
+        patrones = [
+            r'oportunidad\s*(?:n[°º]\s*|#\s*|id\s*)?(\d+)',
+            r'\bopp\s*#?\s*(\d+)',
+            r'propuesta\s*(?:n[°º]\s*|#\s*|id\s*)?(\d+)',
         ]
         for patron in patrones:
             m = re.search(patron, mensaje, re.IGNORECASE)
@@ -659,6 +760,16 @@ class CAVAAgent:
             
             try:
                 if paso.herramienta and paso.herramienta in tools_map:
+                    # Guardrail: acciones sensibles requieren confirmación humana.
+                    if (paso.herramienta in TOOLS_SENSIBLES
+                            and not paso.argumentos.get("aprobado_humano")):
+                        state.requiere_aprobacion_humano = True
+                        state.resultados_tools[paso.herramienta] = {
+                            "pendiente_aprobacion": True,
+                            "herramienta": paso.herramienta,
+                        }
+                        paso.completado = True
+                        continue
                     resultado = self._llamar_tool(tools_map[paso.herramienta], self.db, trace_id=state.trace_id, parent_span_id=state.span_id_actual, **paso.argumentos)
                     state.resultados_tools[paso.herramienta] = resultado
                     paso.resultado = resultado
@@ -921,7 +1032,7 @@ class CAVAAgent:
                     "- Objetivo del cliente: [reducir costos / estandarizar compras / asegurar abastecimiento]",
                     "",
                     "**2) Alcance**",
-                    "- Productos y servicios incluidos: [papelería, escritorio, almacenamiento]",
+                    "- Productos y servicios incluidos: [branding, packaging, estrategia de marca]",
                     "- Cantidades estimadas y frecuencia de reposición: [mensual / trimestral]",
                     "- Exclusiones: [indicar lo que no está incluido]",
                     "",
@@ -954,7 +1065,7 @@ class CAVAAgent:
                     + (f" (etapa {crm['etapa']}, {crm['valor']})" if crm["etapa"] else "")
                 )
             else:
-                referencia = "nuestra propuesta de artículos de oficina"
+                referencia = "nuestra propuesta de branding y packaging"
             return {
                 "texto": "\n".join([
                     f"**Asunto:** Seguimiento — {crm['oportunidad'] or 'Propuesta comercial CAVA'}",
@@ -970,12 +1081,12 @@ class CAVAAgent:
                     "",
                     "Saludos cordiales,",
                     "[Tu nombre]",
-                    "CAVA — Artículos de Oficina",
+                    "CAVA — Estudio de Branding",
                 ]),
             }
         else:
             system = (
-                "Eres el Orquestador de CAVA, agente comercial B2B de artículos de oficina. "
+                "Eres el Orquestador de CAVA, estudio de branding y packaging B2B. "
                 "Responde de forma breve (máximo 3 frases), cordial y en español, "
                 "considerando el historial de la conversación. NO te presentes de nuevo "
                 "si ya lo hiciste en esta conversación. "
@@ -985,6 +1096,31 @@ class CAVAAgent:
             )
             llm = self.llms["orquestador"]
             rol = "orquestador"
+
+        # Grounding: inyectar el conocimiento recuperado (RAG) para que las
+        # respuestas factuales se sostengan en los documentos y no en la
+        # memoria del modelo. Sin esto, FAQ/políticas/casos se alucinaban.
+        if state.contexto_recuperado or state.hechos_relevantes:
+            system += (
+                "\n\nUsa EXCLUSIVAMENTE el CONOCIMIENTO RECUPERADO para los datos "
+                "factuales (plazos, precios, políticas, resultados). Si la respuesta "
+                "no está en el conocimiento, dilo con claridad y no la inventes. "
+                "Cita la fuente con el formato [doc N] al afirmar un dato."
+            )
+            if state.contexto_recuperado:
+                system += "\n\n[CONOCIMIENTO RECUPERADO]\n"
+                for d in state.contexto_recuperado:
+                    system += (
+                        f"[doc {d.get('id')}] {d.get('titulo')} "
+                        f"({d.get('categoria')}): {d.get('contenido')}\n"
+                    )
+            if state.hechos_relevantes:
+                system += "\n[HECHOS RELEVANTES]\n"
+                for h in state.hechos_relevantes:
+                    system += (
+                        f"- {h.get('entidad_tipo')}:{h.get('entidad_nombre')} - "
+                        f"{h.get('hecho')}\n"
+                    )
 
         mensajes = [SystemMessage(content=system)]
         mensajes.extend(self._historial_conversacion[-6:])
@@ -1043,28 +1179,70 @@ class CAVAAgent:
     # ============================================================
 
     def _nodo_recuperar_contexto(self, state: AgentState) -> AgentState:
-        """Recuperar contexto relevante de memoria larga (RAG)."""
+        """Recuperar contexto relevante de memoria larga (RAG).
+
+        Emite un span RETRIEVER con los IDs y distancias de los fragmentos
+        recuperados (necesario para medir Context Precision/Recall y MRR).
+        Un fallo de la base vectorial degrada a contexto vacío en lugar de
+        tumbar el turno completo.
+        """
         if not state.mensaje_usuario:
             return state
 
-        # Embedding de la consulta
-        query_emb = self.embeddings.codificar_uno(state.mensaje_usuario)
+        span_id = generar_span_id()
+        inicio = time.time()
+        doc_ids: List[int] = []
+        distancias: List[float] = []
+        n_hechos = 0
+        exito = True
+        error = None
+        try:
+            # Embedding de la consulta
+            query_emb = self.embeddings.codificar_uno(state.mensaje_usuario)
 
-        # Buscar documentos de conocimiento
-        docs = self.db.buscar_documentos_similares(
-            query_embedding=query_emb,
-            limite=5,
-            umbral_distancia=0.5
-        )
-        state.contexto_recuperado = docs
+            # Buscar documentos de conocimiento
+            docs = self.db.buscar_documentos_similares(
+                query_embedding=query_emb,
+                limite=5,
+                umbral_distancia=0.5
+            )
+            state.contexto_recuperado = docs
+            doc_ids = [d.get("id") for d in docs]
+            distancias = [round(float(d.get("distancia") or 0), 4) for d in docs]
 
-        # Buscar hechos semánticos relevantes
-        hechos = self.db.buscar_hechos_semanticos(
-            query_embedding=query_emb,
-            limite=5,
-            umbral=0.4
-        )
-        state.hechos_relevantes = hechos
+            # Buscar hechos semánticos relevantes
+            hechos = self.db.buscar_hechos_semanticos(
+                query_embedding=query_emb,
+                limite=5,
+                umbral=0.4
+            )
+            state.hechos_relevantes = hechos
+            n_hechos = len(hechos)
+        except Exception as exc:
+            exito = False
+            error = str(exc)
+            state.recuperacion_error = error
+            state.contexto_recuperado = []
+            state.hechos_relevantes = []
+        finally:
+            log_evento(
+                trace_id=state.trace_id,
+                span_id=span_id,
+                parent_span_id=state.span_id_actual,
+                span_kind="RETRIEVER",
+                nombre="retriever.documentos",
+                duracion_ms=(time.time() - inicio) * 1000,
+                atributos={
+                    "retrieval.query": (state.mensaje_usuario or "")[:200],
+                    "retrieval.top_k": 5,
+                    "retrieval.umbral_distancia": 0.5,
+                    "retrieval.doc_ids": doc_ids,
+                    "retrieval.distancias": distancias,
+                    "retrieval.n_hechos": n_hechos,
+                },
+                exito=exito,
+                error=error,
+            )
 
         # Cargar memoria de conversación reciente
         state.historial_mensajes = self.memoria_corta.obtener_historial(ultimos=10)
@@ -1508,8 +1686,23 @@ REGLAS:
         # Si hubo redacción conversacional (orquestador / consulta general)
         if "redaccion" in resultados:
             red = resultados["redaccion"]
-            if isinstance(red, dict) and red.get("texto"):
-                return red["texto"]
+            if isinstance(red, dict):
+                texto = (red.get("texto") or red.get("contenido_markdown")
+                         or red.get("contenido") or red.get("documento"))
+                if texto:
+                    return texto
+
+        # Score ICP de un lead (antes que la ficha plana)
+        if "calcular_score_lead" in resultados and isinstance(resultados["calcular_score_lead"], dict):
+            sc = resultados["calcular_score_lead"]
+            lead = resultados.get("consultar_lead") or {}
+            nombre = None
+            if isinstance(lead, dict):
+                nombre = (lead.get("empresa") or {}).get("nombre") or lead.get("nombre")
+            nombre = nombre or sc.get("empresa_nombre") or f"empresa {sc.get('empresa_id')}"
+            return (f"📊 **Score del lead — {nombre}**: "
+                    f"{sc.get('score_total', 'N/A')}/100 "
+                    f"(nivel {sc.get('nivel', 'N/A')}).")
 
         # Si se consultó una ficha de empresa
         if "consultar_lead" in resultados:
@@ -1729,6 +1922,17 @@ REGLAS:
             if isinstance(prop, dict):
                 return f"📄 **Redactor** ha generado la propuesta comercial.\n\n{prop.get('contenido', prop.get('documento', 'Propuesta generada.'))}"
 
+        # Acciones sensibles pendientes de confirmación humana (no ejecutadas)
+        pendientes = [k for k, v in resultados.items()
+                      if isinstance(v, dict) and v.get("pendiente_aprobacion")]
+        if pendientes:
+            nombres = ", ".join(pendientes)
+            return (
+                f"🟡 **Confirmación requerida.** La acción «{nombres}» modifica "
+                "datos del CRM. No la ejecuto sin tu aprobación.\n\n"
+                "¿Confirmas que la realice? Responde «sí, confirma» para proceder."
+            )
+
         # Si se usaron otras herramientas
         if resultados:
             tools = ", ".join(resultados.keys())
@@ -1762,6 +1966,16 @@ REGLAS:
             latencia_inicio=datetime.now(),
             origen=origen,
         )
+
+        # Inicializar traza ANTES del grafo para que el span RETRIEVER (que
+        # corre primero) comparta trace/raíz con el resto del turno.
+        estado_inicial.session_id = estado_inicial.session_id or generar_session_id()
+        if self._obs_collector is None:
+            self._obs_collector = ObservabilityCollector(estado_inicial.session_id)
+        if not estado_inicial.trace_id:
+            estado_inicial.trace_id = generar_trace_id()
+            self._obs_collector.registrar_trace(estado_inicial.trace_id)
+        estado_inicial.span_id_actual = estado_inicial.span_id_actual or generar_span_id()
 
         # Ejecutar grafo con límite de recursión
         resultado = self.grafo.invoke(estado_inicial, config={"recursion_limit": 50})
