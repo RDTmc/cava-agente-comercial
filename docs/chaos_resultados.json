@@ -1,0 +1,79 @@
+{
+  "resumen": {
+    "fecha": "2026-12-02 13:29:02",
+    "escenarios": 5,
+    "pasan": 5,
+    "pct": 100.0
+  },
+  "resultados": [
+    {
+      "id": "C1",
+      "escenario": "429 transitorio (reintenta y responde)",
+      "pasa": true,
+      "detalle": {
+        "intentos_llm": 2,
+        "respuesta_ok": true,
+        "sin_error_crudo": true
+      }
+    },
+    {
+      "id": "C2",
+      "escenario": "503 persistente (usa fallback)",
+      "pasa": true,
+      "detalle": {
+        "intentos_llm": 2,
+        "uso_fallback": true,
+        "respuesta_ok": true,
+        "sin_error_crudo": true
+      }
+    },
+    {
+      "id": "C3",
+      "escenario": "Timeout de BD vectorial (degrada)",
+      "pasa": true,
+      "detalle": {
+        "recuperacion_error": "vector db query timed out (>5000 ms)",
+        "contexto_vacio": true,
+        "respuesta_ok": true,
+        "sin_error_crudo": true
+      }
+    },
+    {
+      "id": "C4",
+      "escenario": "Distractores / lost in the middle",
+      "pasa": true,
+      "detalle": {
+        "distractores_insertados": [
+          15,
+          16,
+          17,
+          18,
+          19
+        ],
+        "doc_ids_recuperados": [
+          10,
+          11,
+          1,
+          6,
+          5,
+          9,
+          2
+        ],
+        "doc_esperado_10": true,
+        "respuesta_ok": true
+      }
+    },
+    {
+      "id": "C5",
+      "escenario": "Drift (documento nuevo y actualizado)",
+      "pasa": true,
+      "detalle": {
+        "doc_id": 20,
+        "recupera_v1_42": true,
+        "refleja_v2_99": true,
+        "respuesta_v1": "El plazo de entrega estándar del **servicio de prueba** es de **42 días hábiles** [doc 20]. Si te refieres a un proyecto de branding completo, como te comenté a",
+        "respuesta_v2": "Corrijo mi respuesta anterior: el plazo de entrega estándar del servicio de prueba es de **99 días hábiles** [doc 20], no 42 como indiqué antes, mil disculpas p"
+      }
+    }
+  ]
+}

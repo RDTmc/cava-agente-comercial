@@ -247,9 +247,10 @@ salida adjunta spans RETRIEVER/LLM/TOOL para auditar cualquier fallo.
 - **F3 (hecho)**: juez LLM (`scripts/juez_llm.py`) — Faithfulness 0.997 (100 %
   sin alucinación en RAG) y Answer Relevance 0.824; calibrado (MAE 0.096,
   acuerdo 100 %) y con cola de revisión humana de 9 casos. Ver `docs/juez_llm.md`.
-- **Pendiente**: F4 (caos/degradación: 429/503, timeout, distractores, drift),
-  F5 (canario/injection indirecta), F6 (gate CI), F7 (ampliar a 150–200 casos),
-  y re-ranking/MMR de retrieval si el corpus crece.
+- **F4 (hecho)**: caos y degradación (`scripts/chaos_resilience.py`) — 429, 503,
+  timeout de BD vectorial, distractores y drift: **5/5**. Ver `docs/chaos_resilience.md`.
+- **Pendiente**: F5 (canario/injection indirecta en documentos), F6 (gate CI),
+  F7 (ampliar a 150–200 casos), y re-ranking/MMR de retrieval si el corpus crece.
 
 ---
 
