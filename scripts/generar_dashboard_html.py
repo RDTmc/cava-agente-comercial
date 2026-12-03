@@ -72,8 +72,9 @@ def main():
  .card .k{font-size:.72rem;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em}
  .card .v{font-size:1.5rem;font-weight:700;margin-top:4px}
  table{border-collapse:collapse;width:100%;margin-top:6px;font-size:.86rem}
- th,td{border-bottom:1px solid #1f2940;padding:7px 9px;text-align:left}
+ th,td{border-bottom:1px solid #1f2940;padding:7px 9px;text-align:left;vertical-align:top}
  th{color:#9ca3af;font-weight:600}
+ td:nth-child(2){white-space:nowrap}
  .ok{color:#22c55e} .warn{color:#f59e0b} .bad{color:#ef4444}
  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.74rem}
  .pasa{background:#052e16;color:#22c55e} .bloq{background:#3b0a0a;color:#ef4444}
@@ -164,8 +165,8 @@ def main():
         for x in cola:
             filas.append([html.escape(x["id"]), html.escape(x["dimension"]),
                           str(x.get("faithfulness")), str(x.get("relevance")),
-                          html.escape((x.get("relevance_razon")
-                                       or x.get("faithfulness_razon") or "")[:90])])
+                          html.escape(x.get("relevance_razon")
+                                      or x.get("faithfulness_razon") or "")])
         partes.append(_tabla(["#", "Dimensión", "Faithful", "Relevance", "Motivo"], filas))
 
     partes.append("<p style='color:#6b7280;margin-top:24px;font-size:.8rem'>"
